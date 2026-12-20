@@ -1,0 +1,19 @@
+{
+  "type": "module",
+  "private": true,
+  "name": "sy-tickt-toolkits",
+  "version": "0.1.0",
+  "scripts": {
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "oxlint": "1.98.0",
+    "siyuan": "1.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
