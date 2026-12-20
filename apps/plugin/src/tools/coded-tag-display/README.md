@@ -8,7 +8,9 @@
 dock through [the adapter](../../integration/coded-tag-display.ts) and
 [public entry](index.ts). [Classification](classify.ts) projects the complete
 ordered tag array before filtering. [Panel folds](folds.ts) separates coded
-folds from native folds across updates. All state is local to this panel.
+folds from native folds across updates and steps each branch one level
+per toolbar click, including in manual mode and in panels with only native
+tags. All state is local to this panel.
 There are no data writes or other tool dependencies.
 
 ## Host assumptions
@@ -22,8 +24,12 @@ these assumptions on upgrades.
   zero. `Lute.UnEscapeHTMLStr` decodes each label. The native filter and
   renderer use the temporary tree during rebuild and retain the row index.
 - `collapsed` and `filterCollapsed` contain decoded labels. A changed
-  `filterValue` clears the second set. `byLabel` includes all filtered rows,
-  even folded and offscreen descendants.
+  `filterValue` clears the second set. `byLabel` includes folded descendants.
+- The toolbar calls `expandAll` and `collapseAll`. Use `rows` for one
+  snapshot of reachable rows, including those outside the viewport.
+  Collect all changes before updating the active fold set and rebuilding.
+  Opening a parent this way folds any newly exposed child branches.
+  Row arrows keep their native behavior. Restore both methods on detach.
 - Manual moves require both loaded and configured sort to be 6. The adapter
   leaves both the native array and native sibling references in place for
   manual moves. Incompatible updates use the native rebuild.

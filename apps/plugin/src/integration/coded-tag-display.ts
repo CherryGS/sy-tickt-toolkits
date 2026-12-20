@@ -1,7 +1,10 @@
-import { classify, PanelFolds, type Tag } from "../tools/coded-tag-display";
+import { classify, PanelFolds, stepBranches, type Tag } from "../tools/coded-tag-display";
 
 interface TagTree {
   rebuild(scroll?: number): void;
+  expandAll(): void;
+  collapseAll(): void;
+  rows: { label: string; item: Tag }[];
   options?: { element?: { scrollTop: number } };
   data: Tag[];
   byLabel: Map<string, { item: Tag }>;
@@ -83,7 +86,49 @@ function attach(tree: TagTree) {
     original.call(tree, scroll ?? (wasGrouped ? atTop : undefined));
   }
 
+  function canStep() {
+    if (!connected || tree.rebuild !== rebuild || !compatible(tree) ||
+        tree.pending || tree.sort !== activeSort()) return false;
+    if (!grouped && (tree.sort !== manual || !complete(tree.data))) return false;
+    // SiYuan keeps every reachable row here, even outside the rendered
+    // window. The byLabel index also contains descendants hidden by folds.
+    return Array.isArray(tree.rows) && tree.rows.every(row => typeof row?.label === "string" && row.item);
+  }
+
+  function wrapButton(key: "expandAll" | "collapseAll", direction: "expand" | "collapse") {
+    const native = tree[key];
+    const previous = Object.getOwnPropertyDescriptor(tree, key);
+    function step() {
+      if (tree.disposed) return;
+      if (!canStep()) return native.call(tree);
+      const folded = tree.filterValue ? tree.filterCollapsed : tree.collapsed;
+      let changed: boolean;
+      try {
+        changed = stepBranches(tree.rows, folded, direction, label => window.Lute.UnEscapeHTMLStr(label));
+      } catch {
+        return native.call(tree);
+      }
+      if (changed) tree.rebuild();
+    }
+    tree[key] = step;
+    return () => {
+      if (tree[key] !== step) return;
+      if (previous) Object.defineProperty(tree, key, previous);
+      else Reflect.deleteProperty(tree, key);
+    };
+  }
+
   tree.rebuild = rebuild;
+  const restoreButtons: (() => void)[] = [];
+  if (typeof tree.expandAll === "function" && typeof tree.collapseAll === "function") {
+    try {
+      restoreButtons.push(wrapButton("expandAll", "expand"));
+      restoreButtons.push(wrapButton("collapseAll", "collapse"));
+    } catch {
+      // A read-only method should leave both controls native.
+      for (const restore of restoreButtons.splice(0)) restore();
+    }
+  }
   return {
     tree,
     refreshMode() {
@@ -93,6 +138,7 @@ function attach(tree: TagTree) {
     },
     detach() {
       connected = false;
+      for (const restore of restoreButtons) restore();
       folds.suspend();
       if (tree.rebuild === rebuild) {
         if (descriptor) Object.defineProperty(tree, "rebuild", descriptor);

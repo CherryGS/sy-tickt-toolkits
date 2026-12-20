@@ -27,9 +27,15 @@ The whole batch has three seconds. Unfinished, unsupported or unprofitable
 items keep their originals. Pasting a path, dropping files and using the
 file picker bypass conversion. Existing notes and assets stay unchanged.
 
-## Coded tags in the Tags panel
+## Tags panel
 
-In any sort order except manual, the desktop and mobile Tags panel groups
+On desktop and mobile, each click on **Expand** or **Collapse** in the
+toolbar moves each branch one level in every sort order, including manual.
+Expand reveals the immediate children of each visible folded tag. Collapse
+closes the deepest open branches under each tag. If a deeper branch is
+still open, its siblings stay visible for this step.
+
+In any sort order except manual, the panel also groups
 standalone labels such as `C - Books`, `C123 - Fiction` and
 `C123.01 - Mystery`. Start with one uppercase English letter, add up to
 three digits, then add levels with a dot and one or more digits. Use one
@@ -37,12 +43,12 @@ space on each side of the hyphen. Leading zeroes matter. A missing or
 duplicated code is skipped when looking for a parent. Slash paths stay
 in their usual branches.
 
-Use the arrow to fold a branch and the name to search for that tag.
-Filtering reveals matching paths. Clear the filter to return to your
-browsing folds. Folds last only in the current panel. Switch to manual
-sorting to reorder the original tags. Grouping leaves names, counts,
-notes and saved order unchanged. If the panel is incompatible, SiYuan
-continues to show its ordinary tree.
+Use a row arrow to toggle a single branch and the name to search for that
+tag. While filtering, the buttons and arrows affect only the matching paths.
+Clear the filter to restore your previous folds. Folds last only in the
+current panel. Switch to manual sorting to reorder the original tags.
+Grouping leaves names, counts, notes and saved order unchanged. If the
+panel is incompatible, SiYuan continues to show its ordinary tree.
 
 ## Link previews
 

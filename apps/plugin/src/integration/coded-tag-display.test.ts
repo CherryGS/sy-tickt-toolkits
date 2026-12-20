@@ -34,9 +34,13 @@ class Panel {
   filterCollapsed = new Set<string>();
   filterValue = "";
   byLabel = new Map<string, { item: Tag; siblings: Tag[] }>();
-  rows: string[] = [];
+  rows: { label: string; item: Tag }[] = [];
   fail = false;
   scroll?: number | undefined;
+
+  get visible() {
+    return this.rows.map(row => row.label);
+  }
 
   get folded() {
     return this.filterValue ? this.filterCollapsed : this.collapsed;
@@ -50,7 +54,7 @@ class Panel {
       for (const item of siblings) {
         const label = decode(item.label);
         this.byLabel.set(label, { item, siblings });
-        if (show) this.rows.push(label);
+        if (show) this.rows.push({ label, item });
         if (item.children) visit(item.children, show && !this.folded.has(label));
       }
     };
@@ -62,6 +66,11 @@ class Panel {
     this.filterValue = value;
     this.filterCollapsed.clear();
     this.rebuild(42);
+  }
+
+  expandAll() {
+    this.folded.clear();
+    this.rebuild();
   }
 
   collapseAll() {
@@ -105,30 +114,100 @@ it("pins only the top edge during grouping, order changes and native restoration
   expect(panel.scroll).toBe(0);
 });
 
+it("steps uneven branches independently and stops at either limit", () => {
+  const sibling = "A2 - Second";
+  panel.data.push(tag(sibling));
+  panel.rebuild();
+  const expanded = [root, mid, child, sibling, "Plain", "Plain/Leaf"];
+  const first = [root, mid, sibling, "Plain"];
+  expect(panel.visible).toEqual(expanded);
+  panel.collapseAll();
+  expect(panel.visible).toEqual(first);
+  panel.collapseAll();
+  expect(panel.visible).toEqual([root, "Plain"]);
+  const unchanged = panel.rows;
+  panel.collapseAll();
+  expect(panel.rows).toBe(unchanged);
+  panel.expandAll();
+  expect(panel.visible).toEqual([...first, "Plain/Leaf"]);
+  panel.expandAll();
+  expect(panel.visible).toEqual(expanded);
+  const all = panel.rows;
+  panel.expandAll();
+  expect(panel.rows).toBe(all);
+  disconnect();
+  expect(panel.collapseAll).toBe(Panel.prototype.collapseAll);
+  expect(panel.expandAll).toBe(Panel.prototype.expandAll);
+});
+
+it("opens only direct children after an arrow fold, without changing arrow behavior", () => {
+  panel.collapsed.add(root);
+  panel.rebuild();
+  panel.collapsed.delete(root);
+  panel.rebuild();
+  expect(panel.visible).toContain(child);
+  panel.collapsed.add(root);
+  panel.rebuild();
+  panel.expandAll();
+  expect(panel.visible).toEqual([root, mid, "Plain", "Plain/Leaf"]);
+  panel.rebuild();
+  expect(panel.collapsed).toEqual(new Set([mid]));
+  panel.expandAll();
+  expect(panel.visible).toContain(child);
+});
+
+it("steps a native-only manual tree without replacing the original siblings or order", () => {
+  const branch = tag("B/C", [tag("B/C/Leaf", null, 2)], 1);
+  const manual = [tag("B", [branch]), tag("Z")];
+  panel.sort = sort.sort = 6;
+  panel.data = manual;
+  panel.rebuild();
+  panel.collapseAll();
+  expect(panel.visible).toEqual(["B", "B/C", "Z"]);
+  panel.collapseAll();
+  expect(panel.visible).toEqual(["B", "Z"]);
+  panel.expandAll();
+  expect(panel.visible).toEqual(["B", "B/C", "Z"]);
+  panel.expandAll();
+  expect(panel.visible).toEqual(["B", "B/C", "B/C/Leaf", "Z"]);
+  expect(panel.byLabel.get("B")?.siblings).toBe(manual);
+  expect(panel.byLabel.get("B/C")?.item).toBe(branch);
+  expect(panel.data).toBe(manual);
+});
+
 it("isolates browsing, bulk and filtered folds using host paths and labels", () => {
   expect(panel.byLabel.get(child)?.item.depth).toBe(2);
   expect(panel.data[0]?.children).toBeNull();
   panel.collapseAll();
-  expect(panel.rows).toEqual([root, "Plain"]);
+  panel.collapseAll();
+  expect(panel.visible).toEqual([root, "Plain"]);
   panel.collapsed.delete(root);
   panel.rebuild();
-  expect(panel.rows).toEqual([root, mid, "Plain"]);
+  expect(panel.visible).toEqual([root, mid, "Plain"]);
   panel.search("Match");
   expect(panel.scroll).toBe(42);
-  expect(panel.rows).toEqual([root, mid, child]);
+  expect(panel.visible).toEqual([root, mid, child]);
   panel.collapseAll();
-  expect(panel.rows).toEqual([root]);
+  expect(panel.visible).toEqual([root, mid]);
+  panel.collapseAll();
+  expect(panel.visible).toEqual([root]);
   panel.rebuild();
-  expect(panel.rows).toEqual([root]);
+  expect(panel.visible).toEqual([root]);
+  panel.expandAll();
+  expect(panel.visible).toEqual([root, mid]);
+  panel.expandAll();
+  expect(panel.visible).toEqual([root, mid, child]);
   panel.search("One");
-  expect(panel.rows).toEqual([root]);
+  expect(panel.visible).toEqual([root]);
   panel.search("absent");
-  expect(panel.rows).toEqual([]);
+  panel.expandAll();
+  panel.collapseAll();
+  expect(panel.visible).toEqual([]);
   panel.search("");
-  expect(panel.rows).toEqual([root, mid, "Plain"]);
+  expect(panel.visible).toEqual([root, mid, "Plain"]);
   panel.collapsed.clear();
   panel.rebuild();
-  expect(panel.rows).toEqual([root, mid, child, "Plain", "Plain/Leaf"]);
+  expect(panel.visible).toEqual([root, mid, child, "Plain", "Plain/Leaf"]);
 });
 
 it("expires only folds whose branch disappears in the corresponding view", () => {
@@ -137,17 +216,17 @@ it("expires only folds whose branch disappears in the corresponding view", () =>
   panel.filterCollapsed.add(mid);
   panel.data.unshift(tag("A1 - Moved"));
   panel.rebuild();
-  expect(panel.rows).toEqual([root, "A1 - Moved", mid]);
+  expect(panel.visible).toEqual([root, "A1 - Moved", mid]);
   panel.data[3] = tag("A123 - Different");
   panel.rebuild();
   expect(panel.filterCollapsed.has(mid)).toBe(false);
   panel.data = source();
   panel.rebuild();
-  expect(panel.rows).toEqual([root, mid, child]);
+  expect(panel.visible).toEqual([root, mid, child]);
   expect(panel.collapsed.has(mid)).toBe(true);
   panel.data.push(tag("A12 - Duplicate"));
   panel.rebuild();
-  expect(panel.rows).toEqual([root, child]);
+  expect(panel.visible).toEqual([root, child]);
   panel.data = source();
   panel.search("");
   expect(panel.collapsed.has(mid)).toBe(false);
@@ -155,24 +234,27 @@ it("expires only folds whose branch disappears in the corresponding view", () =>
 
 it("keeps slash and coded roles independent in both directions", () => {
   panel.collapseAll();
+  panel.collapseAll();
   panel.data[0] = tag(root, [tag(root + "/Leaf", null, 1)]);
   panel.rebuild();
-  expect(panel.rows).toEqual([root, root + "/Leaf", mid, "Plain"]);
+  expect(panel.visible).toEqual([root, root + "/Leaf", mid, "Plain"]);
   panel.collapseAll();
   panel.data = source();
   panel.rebuild();
-  expect(panel.rows).toEqual([root, mid, "Plain"]);
+  expect(panel.visible).toEqual([root, mid, "Plain"]);
   disconnect();
   expect(panel.collapsed).toEqual(new Set(["Plain"]));
 });
 
 it("suspends for active and loaded manual mode and expires removed parents", () => {
   panel.collapseAll();
+  panel.collapseAll();
   panel.search("Match");
+  panel.collapseAll();
   panel.collapseAll();
   sort.sort = 6;
   vi.advanceTimersByTime(300);
-  expect(panel.rows).toEqual([child]);
+  expect(panel.visible).toEqual([child]);
   expect(panel.filterCollapsed.size).toBe(0);
   panel.sort = 6;
   panel.search("");
@@ -191,6 +273,7 @@ it("suspends for active and loaded manual mode and expires removed parents", () 
 it("restores native data and retries after a failed rebuild, pending load or incomplete snapshot", () => {
   const native = panel.data;
   panel.collapseAll();
+  panel.collapseAll();
   panel.fail = true;
   panel.rebuild();
   expect(panel.data).toBe(native);
@@ -202,25 +285,27 @@ it("restores native data and retries after a failed rebuild, pending load or inc
   panel.pending = false;
   panel.data = [tag("incomplete", null, 1)];
   panel.rebuild();
-  expect(panel.rows).toEqual(["incomplete"]);
+  expect(panel.visible).toEqual(["incomplete"]);
   panel.data = native;
   panel.rebuild();
-  expect(panel.rows).toEqual([root, "Plain"]);
+  expect(panel.visible).toEqual([root, "Plain"]);
   panel.data = [];
   panel.rebuild();
   panel.data = native;
   panel.rebuild();
-  expect(panel.rows).toContain(child);
+  expect(panel.visible).toContain(child);
 });
 
 it("discovers late panels, tolerates incompatible trees and restores hooks on replacement and unload", () => {
   const first = panel;
   first.collapseAll();
+  first.collapseAll();
   panel = new Panel();
   panel.pending = true;
   vi.advanceTimersByTime(300);
+  expect(first.collapseAll).toBe(Panel.prototype.collapseAll);
   expect(first.rebuild).toBe(Panel.prototype.rebuild);
-  expect(first.rows).toEqual([root, mid, child, "Plain"]);
+  expect(first.visible).toEqual([root, mid, child, "Plain"]);
   expect(panel.rebuild).toBe(Panel.prototype.rebuild);
   panel.pending = false;
   panel.filterCollapsed = panel.collapsed;
@@ -241,11 +326,37 @@ it("discovers late panels, tolerates incompatible trees and restores hooks on re
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it("keeps both toolbar methods native if only one can be wrapped", () => {
+  panel = new Panel();
+  Object.defineProperty(panel, "collapseAll", { value: panel.collapseAll, writable: false });
+  vi.advanceTimersByTime(300);
+  expect(panel.expandAll).toBe(Panel.prototype.expandAll);
+  expect(panel.collapseAll).toBe(Panel.prototype.collapseAll);
+  expect(panel.byLabel.get(child)?.item.depth).toBe(2);
+});
+
+it("falls back to native bulk actions for missing or incompatible host rows", () => {
+  Reflect.deleteProperty(panel, "rows");
+  panel.collapseAll();
+  expect(panel.visible).toEqual([root, "Plain"]);
+  Reflect.deleteProperty(panel.rows[0]!, "label");
+  panel.expandAll();
+  expect(panel.visible).toContain(child);
+  panel.collapseAll();
+  panel.collapseAll();
+  panel.expandAll();
+  expect(panel.visible).toEqual([root, mid, "Plain", "Plain/Leaf"]);
+});
+
 it("leaves later wrappers installed and avoids rebuilding disposed trees", () => {
   const wrapper = vi.fn(panel.rebuild);
   panel.rebuild = wrapper;
+  const expand = vi.fn(panel.expandAll);
+  panel.expandAll = expand;
   panel.disposed = true;
   vi.advanceTimersByTime(300);
   expect(wrapper).not.toHaveBeenCalled();
   expect(panel.rebuild).toBe(wrapper);
+  expect(panel.expandAll).toBe(expand);
+  expect(panel.collapseAll).toBe(Panel.prototype.collapseAll);
 });

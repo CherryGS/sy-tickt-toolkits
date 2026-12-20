@@ -1,6 +1,37 @@
+import type { Tag } from "./classify";
+
 interface Folds {
   collapsed: Set<string>;
   filterCollapsed: Set<string>;
+}
+
+// Decide every change from the same visible tree. In particular, closing a
+// child must not make its parent eligible until the next toolbar click.
+export function stepBranches(
+  rows: readonly { label: string; item: Tag }[],
+  folded: Set<string>,
+  direction: "expand" | "collapse",
+  decode: (label: string) => string,
+) {
+  const open: string[] = [];
+  const close: string[] = [];
+  for (const { item, label } of rows) {
+    if (!item.children?.length) continue;
+    if (direction === "expand") {
+      if (!folded.has(label)) continue;
+      open.push(label);
+      // A row arrow can leave an entire open subtree hidden behind one fold.
+      for (const child of item.children) {
+        if (child.children?.length) close.push(decode(child.label));
+      }
+    } else if (!folded.has(label) &&
+        !item.children.some(child => child.children?.length && !folded.has(decode(child.label)))) {
+      close.push(label);
+    }
+  }
+  for (const label of open) folded.delete(label);
+  for (const label of close) folded.add(label);
+  return open.length > 0 || close.length > 0;
 }
 
 // SiYuan writes arrow clicks and bulk changes directly into these sets.
