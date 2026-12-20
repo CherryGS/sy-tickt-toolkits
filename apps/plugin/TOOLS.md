@@ -1,0 +1,22 @@
+# Tool maintenance
+
+Match the requested effect first. When several tools share a keyword, use
+the effect to disambiguate or ask for clarification. Follow the tool's
+note for its design, code, data and checks.
+
+| Search terms | Effect | Tool and note |
+| --- | --- | --- |
+| Night, dark mode, image, invert, dim, brightness, 降低亮度, 恢复反色 | Change how local images look while reading | [night-image-dimming](src/tools/night-image-dimming/README.md) |
+| Paste, clipboard, image, screenshot, upload, AVIF, compress, storage, 粘贴, 压缩 | Reduce the file size of new pasted images | [automatic-avif](src/tools/automatic-avif/README.md) |
+
+[Plugin lifecycle](src/index.ts) → host adapters in `src/integration/` →
+public entries in `src/tools/<id>/`. The index and notes are for lookup only.
+
+- **Change** the owner and refresh its note and lookup terms. For a shared
+  dependency trace its other consumers before changing it.
+- **Add** a tool with its adapter, lifecycle wiring, tests, note and row here.
+- **Remove** those connections and files together. Keep other consumers'
+  dependencies, user data and past results intact.
+
+See the [maintenance contract](../../project-doc/design/standard/toolkit-architecture/summary.md)
+and [directory decision](../../project-doc/implementation/adr/plugin-tool-directories.md).
