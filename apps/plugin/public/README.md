@@ -43,3 +43,16 @@ browsing folds. Folds last only in the current panel. Switch to manual
 sorting to reorder the original tags. Grouping leaves names, counts,
 notes and saved order unchanged. If the panel is incompatible, SiYuan
 continues to show its ordinary tree.
+
+## Link previews
+
+Pause the mouse over a direct Bilibili video link or GitHub repository
+home page in a note, including read-only and preview modes. Move onto
+the card to scroll, or press Escape to dismiss it. Open the original
+link as usual. Short links and deeper repository pages are skipped.
+
+After the pause, SiYuan requests public details anonymously using just
+the video ID or repository name. Video covers come from Bilibili's
+image service. Each window reuses successful results for ten minutes
+in memory. If details are unavailable, leave and hover again later.
+Service limits may delay retries.
