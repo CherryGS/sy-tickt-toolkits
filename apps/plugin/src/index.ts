@@ -1,14 +1,21 @@
-import { fetchSyncPost, Plugin, showMessage } from "siyuan";
+import { fetchSyncPost, getModelByDockType, Plugin, showMessage } from "siyuan";
 import { connectAutomaticAvif } from "./integration/automatic-avif";
+import { connectCodedTags } from "./integration/coded-tag-display";
 import { connectNightImages } from "./integration/night-image-dimming";
 
 export default class TickTToolkits extends Plugin {
   private disconnectNightImages?: () => void;
   private disconnectAutomaticAvif?: () => void;
+  private disconnectCodedTags?: () => void;
 
   onload() {
     this.disconnectNightImages = connectNightImages(this, { fetchSyncPost, showMessage });
     this.disconnectAutomaticAvif = connectAutomaticAvif(this);
+  }
+
+  onLayoutReady() {
+    this.disconnectCodedTags?.();
+    this.disconnectCodedTags = connectCodedTags(getModelByDockType);
   }
 
   onDataChanged() {
@@ -17,6 +24,7 @@ export default class TickTToolkits extends Plugin {
   }
 
   onunload() {
+    this.disconnectCodedTags?.();
     this.disconnectAutomaticAvif?.();
     this.disconnectNightImages?.();
   }

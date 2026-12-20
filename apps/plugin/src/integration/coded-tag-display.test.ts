@@ -1,0 +1,251 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Tag } from "../tools/coded-tag-display";
+import { connectCodedTags } from "./coded-tag-display";
+
+const root = "A - One & Two";
+const mid = "A12 - Middle";
+const child = "A123 - Match";
+const decode = (s: string) => s.replace("&amp;", "&");
+const sort = { sort: 0 };
+
+function tag(name: string, children: Tag[] | null = null, depth = 0): Tag {
+  return { name, label: name.replace("&", "&amp;"), depth, count: 2, children };
+}
+function source() {
+  return [tag(root), tag(mid), tag(child), tag("Plain", [tag("Plain/Leaf", null, 1)])];
+}
+
+function filter(data: Tag[], value: string): Tag[] {
+  return data.flatMap(item => {
+    const children = filter(item.children ?? [], value);
+    return children.length || decode(item.label).includes(value) ? [{ ...item, children }] : [];
+  });
+}
+
+// Mirrors TagTree's decoded fold sets and complete post-filter index.
+// Its rows retain sibling references after rebuild for manual moves.
+class Panel {
+  options = { element: { scrollTop: 0 } };
+  sort = 0;
+  pending = false;
+  disposed = false;
+  data = source();
+  collapsed = new Set<string>();
+  filterCollapsed = new Set<string>();
+  filterValue = "";
+  byLabel = new Map<string, { item: Tag; siblings: Tag[] }>();
+  rows: string[] = [];
+  fail = false;
+  scroll?: number | undefined;
+
+  get folded() {
+    return this.filterValue ? this.filterCollapsed : this.collapsed;
+  }
+
+  rebuild(scroll?: number) {
+    this.scroll = scroll;
+    this.byLabel.clear();
+    this.rows = [];
+    const visit = (siblings: Tag[], show: boolean) => {
+      for (const item of siblings) {
+        const label = decode(item.label);
+        this.byLabel.set(label, { item, siblings });
+        if (show) this.rows.push(label);
+        if (item.children) visit(item.children, show && !this.folded.has(label));
+      }
+    };
+    visit(this.filterValue ? filter(this.data, this.filterValue) : this.data, true);
+    if (this.fail && this.byLabel.get(child)?.item.depth) throw new Error("projection unavailable");
+  }
+
+  search(value: string) {
+    this.filterValue = value;
+    this.filterCollapsed.clear();
+    this.rebuild(42);
+  }
+
+  collapseAll() {
+    for (const [label, { item }] of this.byLabel) {
+      if (item.children?.length) this.folded.add(label);
+    }
+    this.rebuild();
+  }
+}
+
+let panel: Panel;
+let disconnect: () => void;
+beforeEach(() => {
+  vi.useFakeTimers();
+  sort.sort = 0;
+  vi.stubGlobal("window", { siyuan: { config: { tag: sort } }, Lute: { UnEscapeHTMLStr: decode } });
+  panel = new Panel();
+  disconnect = connectCodedTags(() => ({ tree: panel }));
+});
+afterEach(() => {
+  disconnect();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it("pins only the top edge during grouping, order changes and native restoration", () => {
+  expect(panel.scroll).toBe(0);
+  panel.options.element.scrollTop = 100;
+  panel.rebuild();
+  expect(panel.scroll).toBeUndefined();
+  panel.options.element.scrollTop = 0;
+  panel.rebuild(42);
+  expect(panel.scroll).toBe(42);
+  panel.sort = sort.sort = 6;
+  panel.rebuild();
+  expect(panel.scroll).toBe(0);
+  panel.sort = sort.sort = 1;
+  panel.rebuild();
+  expect(panel.scroll).toBe(0);
+  disconnect();
+  expect(panel.scroll).toBe(0);
+});
+
+it("isolates browsing, bulk and filtered folds using host paths and labels", () => {
+  expect(panel.byLabel.get(child)?.item.depth).toBe(2);
+  expect(panel.data[0]?.children).toBeNull();
+  panel.collapseAll();
+  expect(panel.rows).toEqual([root, "Plain"]);
+  panel.collapsed.delete(root);
+  panel.rebuild();
+  expect(panel.rows).toEqual([root, mid, "Plain"]);
+  panel.search("Match");
+  expect(panel.scroll).toBe(42);
+  expect(panel.rows).toEqual([root, mid, child]);
+  panel.collapseAll();
+  expect(panel.rows).toEqual([root]);
+  panel.rebuild();
+  expect(panel.rows).toEqual([root]);
+  panel.search("One");
+  expect(panel.rows).toEqual([root]);
+  panel.search("absent");
+  expect(panel.rows).toEqual([]);
+  panel.search("");
+  expect(panel.rows).toEqual([root, mid, "Plain"]);
+  panel.collapsed.clear();
+  panel.rebuild();
+  expect(panel.rows).toEqual([root, mid, child, "Plain", "Plain/Leaf"]);
+});
+
+it("expires only folds whose branch disappears in the corresponding view", () => {
+  panel.collapsed.add(mid);
+  panel.search("Match");
+  panel.filterCollapsed.add(mid);
+  panel.data.unshift(tag("A1 - Moved"));
+  panel.rebuild();
+  expect(panel.rows).toEqual([root, "A1 - Moved", mid]);
+  panel.data[3] = tag("A123 - Different");
+  panel.rebuild();
+  expect(panel.filterCollapsed.has(mid)).toBe(false);
+  panel.data = source();
+  panel.rebuild();
+  expect(panel.rows).toEqual([root, mid, child]);
+  expect(panel.collapsed.has(mid)).toBe(true);
+  panel.data.push(tag("A12 - Duplicate"));
+  panel.rebuild();
+  expect(panel.rows).toEqual([root, child]);
+  panel.data = source();
+  panel.search("");
+  expect(panel.collapsed.has(mid)).toBe(false);
+});
+
+it("keeps slash and coded roles independent in both directions", () => {
+  panel.collapseAll();
+  panel.data[0] = tag(root, [tag(root + "/Leaf", null, 1)]);
+  panel.rebuild();
+  expect(panel.rows).toEqual([root, root + "/Leaf", mid, "Plain"]);
+  panel.collapseAll();
+  panel.data = source();
+  panel.rebuild();
+  expect(panel.rows).toEqual([root, mid, "Plain"]);
+  disconnect();
+  expect(panel.collapsed).toEqual(new Set(["Plain"]));
+});
+
+it("suspends for active and loaded manual mode and expires removed parents", () => {
+  panel.collapseAll();
+  panel.search("Match");
+  panel.collapseAll();
+  sort.sort = 6;
+  vi.advanceTimersByTime(300);
+  expect(panel.rows).toEqual([child]);
+  expect(panel.filterCollapsed.size).toBe(0);
+  panel.sort = 6;
+  panel.search("");
+  expect(panel.byLabel.get(child)?.siblings).toBe(panel.data);
+  panel.data.splice(1, 1);
+  panel.rebuild();
+  panel.data = source();
+  sort.sort = 1;
+  panel.rebuild();
+  expect(panel.byLabel.get(child)?.siblings).toBe(panel.data);
+  panel.sort = 1;
+  panel.rebuild();
+  expect(panel.collapsed).toEqual(new Set([root, "Plain"]));
+});
+
+it("restores native data and retries after a failed rebuild, pending load or incomplete snapshot", () => {
+  const native = panel.data;
+  panel.collapseAll();
+  panel.fail = true;
+  panel.rebuild();
+  expect(panel.data).toBe(native);
+  expect(panel.byLabel.get(child)?.siblings).toBe(native);
+  panel.fail = false;
+  panel.pending = true;
+  panel.rebuild();
+  expect(panel.byLabel.get(child)?.siblings).toBe(native);
+  panel.pending = false;
+  panel.data = [tag("incomplete", null, 1)];
+  panel.rebuild();
+  expect(panel.rows).toEqual(["incomplete"]);
+  panel.data = native;
+  panel.rebuild();
+  expect(panel.rows).toEqual([root, "Plain"]);
+  panel.data = [];
+  panel.rebuild();
+  panel.data = native;
+  panel.rebuild();
+  expect(panel.rows).toContain(child);
+});
+
+it("discovers late panels, tolerates incompatible trees and restores hooks on replacement and unload", () => {
+  const first = panel;
+  first.collapseAll();
+  panel = new Panel();
+  panel.pending = true;
+  vi.advanceTimersByTime(300);
+  expect(first.rebuild).toBe(Panel.prototype.rebuild);
+  expect(first.rows).toEqual([root, mid, child, "Plain"]);
+  expect(panel.rebuild).toBe(Panel.prototype.rebuild);
+  panel.pending = false;
+  panel.filterCollapsed = panel.collapsed;
+  vi.advanceTimersByTime(300);
+  expect(panel.rebuild).toBe(Panel.prototype.rebuild);
+  panel.filterCollapsed = new Set();
+  vi.advanceTimersByTime(300);
+  expect(panel.byLabel.get(child)?.item.depth).toBe(2);
+  panel.filterCollapsed = panel.collapsed;
+  panel.rebuild();
+  expect(panel.byLabel.get(child)?.item.depth).toBe(0);
+  panel.filterCollapsed = new Set();
+  panel.rebuild();
+  expect(panel.byLabel.get(child)?.item.depth).toBe(2);
+  disconnect();
+  expect(panel.byLabel.get(child)?.item.depth).toBe(0);
+  expect(Object.hasOwn(panel, "rebuild")).toBe(false);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("leaves later wrappers installed and avoids rebuilding disposed trees", () => {
+  const wrapper = vi.fn(panel.rebuild);
+  panel.rebuild = wrapper;
+  panel.disposed = true;
+  vi.advanceTimersByTime(300);
+  expect(wrapper).not.toHaveBeenCalled();
+  expect(panel.rebuild).toBe(wrapper);
+});

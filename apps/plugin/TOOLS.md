@@ -8,6 +8,7 @@ note for its design, code, data and checks.
 | --- | --- | --- |
 | Night, dark mode, image, invert, dim, brightness, 降低亮度, 恢复反色 | Change how local images look while reading | [night-image-dimming](src/tools/night-image-dimming/README.md) |
 | Paste, clipboard, image, screenshot, upload, AVIF, compress, storage, 粘贴, 压缩 | Reduce the file size of new pasted images | [automatic-avif](src/tools/automatic-avif/README.md) |
+| Tags, code, hierarchy, classification, fold, 标签, 编码, 折叠 | Group coded tags in the native panel | [coded-tag-display](src/tools/coded-tag-display/README.md) |
 
 [Plugin lifecycle](src/index.ts) → host adapters in `src/integration/` →
 public entries in `src/tools/<id>/`. The index and notes are for lookup only.
