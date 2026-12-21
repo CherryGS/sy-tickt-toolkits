@@ -2,6 +2,24 @@
 
 A personal SiYuan plugin for small, repetitive tasks.
 
+## Mobile shorthand settings
+
+On desktop, open **TickT Toolkits → 闪念速记** in the plugin settings.
+Select an open, unencrypted notebook. Enter a path or choose **填入日记路径**
+to copy its current plain daily note path template. Choose **保存设置**.
+Leaving the path blank tells SiYuan to create one document per capture.
+
+Enable this plugin on each phone and sync workspace plugin data. The
+desktop shows the last saved destination. Each phone applies a new one
+once and reports the result locally. Later changes on the phone persist
+until the next change from desktop. If the notebook is unavailable, open
+it on the phone and restart SiYuan after syncing.
+
+SiYuan imports captures using the settings active at import time. It
+evaluates the path then, so a batch can land on the following day. A
+template error can produce separate documents. The daily note body
+template is not applied. Existing notes stay unchanged.
+
 ## Night image filters
 
 In dark mode, local images in notes and the enlarged viewer appear inverted.

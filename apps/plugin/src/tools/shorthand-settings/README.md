@@ -1,0 +1,26 @@
+# Mobile shorthand settings
+
+[Contract](../../../../../project-doc/design/webui/shorthand-settings/summary.md)
+· [Host observations](../../../../../project-doc/design/webui/shorthand-settings/probes/host.md)
+· [Maintenance index](../../../TOOLS.md)
+
+The [plugin lifecycle](../../index.ts) calls the [adapter](../../integration/shorthand-settings.ts)
+through the host Setting API on desktop and checks for delivery on native
+mobile layout readiness and plugin data changes. The host closes the
+settings dialog on unload. The tool has no dependencies on other tools.
+
+- [Form](settings.ts) creates a fresh draft on each open. The daily path
+  shortcut copies text only. Structured targets need manual entry.
+- [Destination](destination.ts) checks notebooks and records. Recheck
+  guide IDs and path normalization against SiYuan on upgrades.
+- A desktop save replaces `shorthand.json` in workspace plugin data.
+  The mobile adapter patches only `shorthandSaveBox` and `shorthandSavePath`,
+  then records the successful revision under `sy-tickt-toolkits.shorthand.applied`
+  in device-local kernel storage. Losing that receipt or restoring an older
+  shared file can reapply settings. Removing the tool leaves native settings,
+  stored data and documents intact.
+
+Run `pnpm check` for the [integration tests](../../integration/shorthand-settings.test.ts).
+In a disposable workspace save a daily path, reopen, sync to an enabled
+phone and check its native document settings. Edit the phone locally and
+sync again. Confirm it keeps the override until a new desktop save.

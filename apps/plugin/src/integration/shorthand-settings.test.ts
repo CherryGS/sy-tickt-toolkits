@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from "vitest";
+import type { Plugin } from "siyuan";
+import { connectShorthandSettings } from "./shorthand-settings";
+
+const notebook = "20261221091011-abcdefg";
+const book = { id: notebook, name: "<Work>", encrypted: false, closed: false };
+const path = '/daily/{{now | date "2006-01-02"}}';
+const destination = { notebook, path, revision: "a".repeat(32) };
+const ok = (data: unknown) => ({ code: 0, data });
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+function fixture(frontend: "desktop" | "mobile", backend = frontend === "desktop" ? "windows" : "android") {
+  const config = { readonly: false, fileTree: { sort: 2, shorthandSavePath: "/original" } };
+  vi.stubGlobal("siyuan", { config, isPublish: false });
+  const state = {
+    record: { code: 404 } as unknown, receipt: null as unknown, target: undefined as unknown,
+    books: [book], confirmed: true,
+  };
+  const saveData = vi.fn(async (_file: string, value: unknown) => {
+    state.record = value;
+    return { code: 0 };
+  });
+  const writes: unknown[] = [];
+  const post = vi.fn(async (url: string, body: { val?: unknown }) => {
+    switch (url) {
+      case "/api/file/getFile": return state.record;
+      case "/api/notebook/lsNotebooks": return ok({ notebooks: state.books });
+      case "/api/notebook/getNotebookConf":
+        return ok({ box: notebook, conf: { dailyNoteSavePath: path, dailyNoteTarget: state.target } });
+      case "/api/storage/getLocalStorageVal": return ok(state.receipt);
+      case "/api/storage/setLocalStorageVal": state.receipt = body.val; return ok(null);
+      case "/api/setting/setFiletree": writes.push(body); return ok(state.confirmed ? body : {});
+      default: throw new Error(url);
+    }
+  });
+  const showMessage = vi.fn();
+  let open!: () => HTMLFormElement;
+  class Setting {
+    addItem(item: { createActionElement(): HTMLFormElement }) { open = item.createActionElement; }
+  }
+  const connect = () => connectShorthandSettings({ name: "test", saveData } as unknown as Plugin, {
+    getBackend: () => backend, getFrontend: () => frontend, Setting, fetchSyncPost: post, showMessage,
+  } as unknown as Parameters<typeof connectShorthandSettings>[1]);
+  async function settings() {
+    const form = open();
+    document.body.replaceChildren(form);
+    await tick();
+    return {
+      select: form.querySelector("select")!, input: form.querySelector("input")!,
+      copy: form.querySelector<HTMLButtonElement>("[type=button]")!,
+      save: form.querySelector<HTMLButtonElement>("[type=submit]")!,
+      status: form.querySelector("output")!,
+    };
+  }
+  return { config, state, writes, connect, settings, saveData, showMessage, post };
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
+
+it("publishes an explicit desktop edit, reuses the identity on retry and reloads without resending", async () => {
+  const f = fixture("desktop");
+  f.state.books.push({ ...book, closed: true }, { ...book, encrypted: true }, { ...book, id: "20210808180117-czj9bvb" });
+  expect(f.connect()).toBeUndefined();
+  const { select, input, copy, save, status } = await f.settings();
+  expect(select.options).toHaveLength(2);
+  expect(select.options[1]?.text).toBe("<Work>");
+  expect(save.disabled).toBe(true);
+  select.value = notebook;
+  select.dispatchEvent(new Event("input", { bubbles: true }));
+  copy.click();
+  await tick();
+  expect(input.value).toBe(path);
+  expect(f.saveData).not.toHaveBeenCalled();
+  f.saveData.mockRejectedValueOnce(new Error("Unconfirmed"));
+  save.click();
+  save.click();
+  await tick();
+  expect(status.value).toContain("重试");
+  save.click();
+  await tick();
+  expect(f.saveData).toHaveBeenCalledTimes(2);
+  expect(f.saveData.mock.calls[0]).toEqual(f.saveData.mock.calls[1]);
+  expect(f.saveData).toHaveBeenCalledWith("shorthand.json", { notebook, path, revision: expect.stringMatching(/^[a-f0-9]{32}$/) });
+  const reopened = await f.settings();
+  expect(reopened.input.value).toBe(path);
+  expect(reopened.save.disabled).toBe(true);
+  expect(f.writes).toEqual([]);
+});
+
+it("preserves drafts for structured daily targets and never substitutes an unavailable notebook", async () => {
+  const f = fixture("desktop");
+  f.state.record = { ...destination, path: "/notes" };
+  f.state.target = { notebook: "elsewhere" };
+  f.connect();
+  const form = await f.settings();
+  form.copy.click();
+  await tick();
+  expect(form.input.value).toBe("/notes");
+  expect(form.status.value).toContain("手动填写");
+  f.state.books = [];
+  const reopened = await f.settings();
+  expect(reopened.select.value).toBe("");
+  expect(reopened.save.disabled).toBe(true);
+  expect(f.saveData).not.toHaveBeenCalled();
+});
+
+it("applies only the two native fields once and honors later local edits until a new save", async () => {
+  const f = fixture("mobile");
+  const apply = f.connect()!;
+  await apply();
+  expect(f.writes).toEqual([]);
+  f.state.record = destination;
+  await apply();
+  expect(f.writes).toEqual([{ shorthandSaveBox: notebook, shorthandSavePath: path }]);
+  expect(f.state.receipt).toBe(destination.revision);
+  expect(f.showMessage).toHaveBeenCalledWith(expect.stringContaining("&lt;Work&gt;"), 5000, "info");
+  f.config.fileTree.shorthandSavePath = "/manual";
+  await f.connect()!();
+  expect(f.config.fileTree.shorthandSavePath).toBe("/manual");
+  f.state.record = { ...destination, path: "", revision: "b".repeat(32) };
+  await apply();
+  expect(f.writes).toHaveLength(2);
+  expect(f.config.fileTree).toEqual({ sort: 2, shorthandSaveBox: notebook, shorthandSavePath: "" });
+});
+
+it("skips malformed and ineligible destinations and retries an unconfirmed kernel write", async () => {
+  const f = fixture("mobile", "ios");
+  const apply = f.connect()!;
+  f.state.record = { ...destination, path: null };
+  await apply();
+  f.state.record = destination;
+  f.state.books = [{ ...book, closed: true }];
+  await apply();
+  expect(f.writes).toEqual([]);
+  f.state.books = [book];
+  f.state.confirmed = false;
+  await apply();
+  expect(f.state.receipt).toBeNull();
+  expect(f.showMessage).toHaveBeenLastCalledWith(expect.any(String), 5000, "error");
+  f.state.confirmed = true;
+  await apply();
+  expect(f.state.receipt).toBe(destination.revision);
+});
+
+it("leaves read-only sessions, published views and mobile browsers of desktop kernels alone", () => {
+  const f = fixture("mobile", "harmony");
+  f.config.readonly = true;
+  expect(f.connect()).toBeUndefined();
+  f.config.readonly = false;
+  window.siyuan.isPublish = true;
+  expect(f.connect()).toBeUndefined();
+  expect(f.post).not.toHaveBeenCalled();
+  expect(fixture("mobile", "windows").connect()).toBeUndefined();
+});

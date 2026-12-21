@@ -10,6 +10,7 @@ note for its design, code, data and checks.
 | Paste, clipboard, image, screenshot, upload, AVIF, compress, storage, 粘贴, 压缩 | Reduce the file size of new pasted images | [automatic-avif](src/tools/automatic-avif/README.md) |
 | Tags, code, hierarchy, classification, expand, collapse, fold, 标签, 编码, 逐层, 展开, 折叠 | Group coded tags and step each branch one level with the panel buttons | [coded-tag-display](src/tools/coded-tag-display/README.md) |
 | Hover, tooltip, link, preview, Bilibili, BV, GitHub, 链接, 悬停, 预览, 分P | Read video or repository details in a note | [link-hover-card](src/tools/link-hover-card/README.md) |
+| Mobile, shorthand, quick capture, daily note, settings, sync, 闪念速记, 日记路径, 插件设置 | Set the mobile shorthand destination on desktop | [shorthand-settings](src/tools/shorthand-settings/README.md) |
 
 [Plugin lifecycle](src/index.ts) → host adapters in `src/integration/` →
 public entries in `src/tools/<id>/`. The index and notes are for lookup only.

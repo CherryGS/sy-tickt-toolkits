@@ -1,0 +1,75 @@
+export interface Notebook {
+  id: string;
+  name: string;
+  closed: boolean;
+  encrypted: boolean;
+}
+
+export interface Destination {
+  notebook: string;
+  path: string;
+  revision: string;
+}
+
+// SiYuan 3.9.0 kernel/model/mount.go userGuideIDs. The notebook list
+// exposes no guide flag, but the shorthand importer rejects these IDs.
+const guides = new Set([
+  "20210808180117-6v0mkxr", "20210808180117-czj9bvb", "20211226090932-5lcq56f",
+  "20240530133126-axarxgx", "20261122113000-kt3e4wz",
+]);
+const id = /^\d{14}-[a-z0-9]{7}$/;
+
+export function selectNotebooks(rows: (Notebook | null)[]) {
+  return rows.filter((row): row is Notebook => row !== null && row.closed === false &&
+    row.encrypted === false && id.test(row.id) && !guides.has(row.id));
+}
+
+// Mirror FileTree normalization so an unchanged draft never republishes.
+export function normalize(path: string) {
+  const trimmed = path.split("/").map(part => part.trim()).join("/");
+  return !trimmed || trimmed.startsWith("/") ? trimmed : "/" + trimmed;
+}
+
+export function readDestination(value: unknown): Destination {
+  const data = value as Partial<Destination> | null;
+  if (!data || typeof data.notebook !== "string" || !id.test(data.notebook) ||
+      typeof data.path !== "string" || /[\r\n]/.test(data.path) || normalize(data.path) !== data.path ||
+      typeof data.revision !== "string" || !/^[0-9a-f]{32}$/.test(data.revision)) {
+    throw new Error("Invalid shorthand settings");
+  }
+  return { notebook: data.notebook, path: data.path, revision: data.revision };
+}
+
+export interface Store {
+  read(): Promise<Destination | undefined>;
+  notebooks(): Promise<Notebook[]>;
+}
+
+interface Mobile extends Store {
+  lastApplied(): Promise<string | null>;
+  apply(destination: Destination): Promise<void>;
+  remember(revision: string): Promise<void>;
+  report(message: string, error: boolean): void;
+}
+
+export async function applyDestination(host: Mobile) {
+  try {
+    const next = await host.read();
+    if (!next || next.revision === await host.lastApplied()) return;
+    const notebook = (await host.notebooks()).find(item => item.id === next.notebook);
+    if (!notebook) {
+      host.report("闪念速记的笔记本不可用。请同步并打开笔记本后重启思源，或在电脑上重新选择。", true);
+      return;
+    }
+    await host.apply(next);
+    try {
+      await host.remember(next.revision);
+    } catch {
+      host.report("已更新闪念速记设置，但未能记录同步状态。重启后可能再次应用。", true);
+      return;
+    }
+    host.report("已更新闪念速记设置，存入「" + notebook.name + "」。", false);
+  } catch {
+    host.report("未能确认闪念速记设置，请检查插件数据同步后重启思源重试。", true);
+  }
+}
