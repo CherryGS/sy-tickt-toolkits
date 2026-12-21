@@ -160,16 +160,17 @@ function webp(data: DataView) {
   return pixels && !(flags & 0x0c);
 }
 
-export async function isSupportedSource(file: File) {
+export async function sourceFormat(file: File) {
   // Sniff only the header of unrelated files in a mixed paste.
-  if (file.size < 12) return false;
+  if (file.size < 12) return "unknown";
   const header = new DataView(await file.slice(0, 12).arrayBuffer());
   const signature = tag(header, 0);
   const check = signature === "\x89PNG" && header.getUint32(4) === 0x0d0a1a0a ? png
     : header.getUint16(0) === 0xffd8 ? jpeg
     : signature === "RIFF" && tag(header, 8) === "WEBP" ? webp
     : undefined;
-  return check ? check(new DataView(await file.arrayBuffer())) : false;
+  if (!check) return "unknown";
+  return check(new DataView(await file.arrayBuffer())) ? "supported" : "unsupported";
 }
 
 export function isStillAvif(bytes: Uint8Array) {

@@ -1,5 +1,5 @@
-import { isStillAvif, isSupportedSource } from "./formats";
-import { candidateFile, type Conversion } from "./selection";
+import { isStillAvif, sourceFormat } from "./formats";
+import { candidateFile, type Conversion, type Outcome } from "./selection";
 
 async function displayedPixels(file: File) {
   const image = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -25,12 +25,16 @@ function matchesDisplay(source: ImageData, result: ImageData) {
   return true;
 }
 
-export async function convert(job: Conversion, encode: (image: ImageData) => Promise<Uint8Array | null>) {
-  if (!await isSupportedSource(job.file)) return null;
+export async function convert(job: Conversion, encode: (image: ImageData) => Promise<Uint8Array | null>): Promise<Outcome> {
+  // Until we can read the format, a failed file in a mixed paste counts
+  // only when its name or MIME type identifies it as an image.
+  const format = await sourceFormat(job.file).catch(() => "unavailable" as const);
+  if (format !== "supported") return format;
   const source = await displayedPixels(job.file);
   const bytes = await encode(source);
-  if (!bytes || !isStillAvif(bytes)) return null;
+  if (!bytes || !isStillAvif(bytes)) return "failed";
   const candidate = candidateFile(bytes, job);
-  if (!candidate || !matchesDisplay(source, await displayedPixels(candidate))) return null;
+  if (!candidate) return "insufficient";
+  if (!matchesDisplay(source, await displayedPixels(candidate))) return "failed";
   return candidate;
 }

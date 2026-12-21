@@ -32,7 +32,7 @@ Light mode, printing and exports use the original appearance. The filter
 leaves notes and image files unchanged. If saving fails, reopen the image
 menu to check the saved choice, then reopen it to see the available action.
 
-## Automatic AVIF conversion on paste
+## AVIF image compression
 
 For static PNG, JPEG and WebP files pasted into the editor, the plugin
 tries local AVIF compression. It passes the AVIF to SiYuan only when it
@@ -44,6 +44,20 @@ copy if you need the original clipboard image.
 The whole batch has three seconds. Unfinished, unsupported or unprofitable
 items keep their originals. Pasting a path, dropping files and using the
 file picker bypass conversion. Existing notes and assets stay unchanged.
+The message reports which files the plugin selected. SiYuan handles the
+subsequent upload and insertion.
+
+For an existing local image in an editable ordinary notebook, open its image
+menu and choose **转换为 AVIF** under Plugins. **One click replaces references
+across notebooks**, including available databases, when the AVIF is smaller
+by any amount. Reading and converting the image can take up to 30 seconds.
+SiYuan then stores the AVIF and checks the references before replacing them.
+Encrypted notebooks and unavailable databases are skipped.
+
+The original remains stored. The message compares image file sizes and
+counts the reference locations reported by SiYuan. An interrupted operation
+can leave an unused AVIF or change only some references. Check the references
+before retrying. SiYuan's unused asset cleanup can remove unreferenced files.
 
 ## Tags panel
 

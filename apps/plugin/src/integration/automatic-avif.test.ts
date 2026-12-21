@@ -7,7 +7,7 @@ type Listener = (event: CustomEvent<Request>) => void;
 
 class ControlledWorker {
   static instances: ControlledWorker[] = [];
-  onmessage!: (event: { data: File | null }) => void;
+  onmessage!: (event: { data: File | string }) => void;
   onerror!: () => void;
   postMessage = vi.fn();
   terminate = vi.fn();
@@ -22,7 +22,8 @@ const chosen = new File([new Uint8Array(800)], "clip.1.avif", { type: "image/avi
 function setup() {
   const on = vi.fn<(type: string, listener: Listener) => void>();
   const off = vi.fn();
-  const close = connectAutomaticAvif({ name: "toolkits", eventBus: { on, off } } as unknown as Plugin);
+  const host = { showMessage: vi.fn(), hideMessage: vi.fn(), fetchSyncPost: vi.fn() };
+  const close = connectAutomaticAvif({ name: "toolkits", eventBus: { on, off } } as unknown as Plugin, host);
   const [type, listener] = on.mock.calls[0]!;
   expect(type).toBe("before-upload-assets");
 
@@ -40,7 +41,7 @@ function setup() {
     expect(respondWith.mock.calls.length).toBeLessThanOrEqual(1);
     return respondWith.mock.calls[0]?.[0];
   }
-  return { emit, close, listener, off };
+  return { emit, close, listener, off, ...host };
 }
 
 async function replacement(decision: IAssetUploadDecision | PromiseLike<IAssetUploadDecision> | undefined) {
@@ -100,8 +101,8 @@ it("claims once, preserves order and original objects for failures and duplicate
   expect(answer).toBeInstanceOf(Promise);
   expect(worker.url).toMatch(/^\/plugins\/toolkits\//);
   expect(worker.postMessage).toHaveBeenCalledOnce();
-  worker.onmessage({ data: null });
-  worker.onmessage({ data: null });
+  worker.onmessage({ data: "unsupported" });
+  worker.onmessage({ data: "unknown" });
   worker.onmessage({ data: chosen });
   expect(worker.postMessage.mock.calls.map(([job]) => job.index)).toEqual([0, 1, 2]);
   const result = await replacement(answer);
@@ -115,11 +116,12 @@ it("claims once, preserves order and original objects for failures and duplicate
 });
 
 it("keeps partial progress and independent deadlines, ignoring late messages", async () => {
-  const { emit } = setup();
+  const { emit, showMessage } = setup();
   const first = emit({ input: { kind: "files", files: [source, source, source] } });
   const early = ControlledWorker.instances[0]!;
   early.onmessage({ data: chosen });
   vi.advanceTimersByTime(2000);
+  expect(showMessage).not.toHaveBeenCalled();
   const second = emit();
   const later = ControlledWorker.instances[1]!;
   vi.advanceTimersByTime(1000);
@@ -131,8 +133,36 @@ it("keeps partial progress and independent deadlines, ignoring late messages", a
   expect(early.postMessage).toHaveBeenCalledTimes(2);
   expect(early.terminate).toHaveBeenCalledOnce();
   expect(later.terminate).not.toHaveBeenCalled();
+  expect(showMessage).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/1\/3 张.*6\.7%.*2 张超时/), 5000, "error", undefined);
   later.onmessage({ data: chosen });
   expect((await replacement(second))[0]).toBe(chosen);
+  expect(showMessage).toHaveBeenLastCalledWith(
+    expect.stringContaining("1000 B → 800 B，减少 20%"), 3000, "info", undefined);
+});
+
+it("weighs all retained images, counts recognized contents and excludes unrelated files", async () => {
+  const { emit, showMessage } = setup();
+  const text = new File([new Uint8Array(4000)], "note.txt");
+  const unknown = new File([new Uint8Array(500)], "image");
+  const gif = new File([new Uint8Array(500)], "animation.GIF");
+  const answer = emit({ input: { kind: "files", files: [source, text, unknown, gif, source] } });
+  const worker = ControlledWorker.instances[0]!;
+  for (const data of [chosen, "unknown", "insufficient", "unknown", "failed"]) worker.onmessage({ data });
+  await replacement(answer);
+  expect(showMessage).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/1\/4 张.*6\.7%.*不足 10%.*不支持.*转换失败.*保留原图/), 5000, "error", undefined);
+
+  const unrelated = emit({ input: { kind: "files", files: [text] } });
+  ControlledWorker.instances[1]!.onmessage({ data: "unknown" });
+  await replacement(unrelated);
+  expect(showMessage).toHaveBeenCalledOnce();
+
+  const noGain = emit();
+  ControlledWorker.instances[2]!.onmessage({ data: "insufficient" });
+  await replacement(noGain);
+  expect(showMessage).toHaveBeenLastCalledWith(
+    expect.stringMatching(/节省不足 10%.*保留原图/), 3000, "info", undefined);
 });
 
 it("discards results arriving at the deadline even before the timer runs", async () => {
@@ -144,8 +174,18 @@ it("discards results arriving at the deadline even before the timer runs", async
   expect((await replacement(answer))[0]).toBe(source);
 });
 
+it("reports a timer expiry even when the clock sample is just short of the deadline", async () => {
+  const { emit, showMessage } = setup();
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  const answer = emit();
+  clock.mockReturnValue(2999.8);
+  vi.advanceTimersByTime(3000);
+  expect((await replacement(answer))[0]).toBe(source);
+  expect(showMessage).toHaveBeenCalledExactlyOnceWith("粘贴图片：超时，已保留原图", 5000, "error", undefined);
+});
+
 it("lets cancellation win over a timed partial response and stops work on unload", async () => {
-  const { emit, close, listener, off } = setup();
+  const { emit, close, listener, off, showMessage } = setup();
   const host = new AbortController();
   const answer = emit({ signal: host.signal, input: { kind: "files", files: [source, source] } });
   const live = emit();
@@ -158,6 +198,7 @@ it("lets cancellation win over a timed partial response and stops work on unload
   expect(await answer).toEqual({ action: "cancel" });
   expect((await replacement(live))[0]).toBe(source);
   expect(off).toHaveBeenCalledWith("before-upload-assets", listener);
+  expect(showMessage).not.toHaveBeenCalled();
   for (const instance of ControlledWorker.instances) expect(instance.terminate).toHaveBeenCalledOnce();
   expect(vi.getTimerCount()).toBe(0);
 });

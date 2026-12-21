@@ -1,3 +1,5 @@
 /// <reference types="vite/client" />
-export { planPaste, batchDuration } from "./selection";
+export { planPaste, batchDuration, avifName, type Conversion, type Outcome } from "./selection";
+export { assetURL, imagePath, ManualConversions, manualDuration } from "./manual";
+export { pasteNotice, type Notice } from "./results";
 export { default as workerPath } from "./convert.worker.ts?worker&url";

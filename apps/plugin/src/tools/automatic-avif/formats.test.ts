@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isStillAvif, isSupportedSource } from "./formats";
+import { isStillAvif, sourceFormat } from "./formats";
 
 function bytes(hex: string) {
   return Uint8Array.from(hex.match(/../g)!, pair => Number.parseInt(pair, 16));
@@ -14,8 +14,8 @@ const rgbData = "0000000c49444154789c63f8df700f0004df025ed9585102";
 const rgbaData = "0000000d49444154789c63f8df70af1e0007bc02dd756e3ee8";
 const end = "0000000049454e44ae426082";
 
-function sniff(hex: string) {
-  return isSupportedSource(new File([bytes(hex)], "mislabeled.gif", { type: "image/gif" }));
+async function sniff(hex: string) {
+  return await sourceFormat(new File([bytes(hex)], "mislabeled.gif", { type: "image/gif" })) === "supported";
 }
 
 it("recognizes RGB and RGBA PNG by contents and rejects invalid or unqualified chunks", async () => {
@@ -38,7 +38,7 @@ it("recognizes RGB and RGBA PNG by contents and rejects invalid or unqualified c
   expect(await sniff(png.replace("d9585102", "d9585103"))).toBe(false);
   expect(await sniff(png.slice(0, -4))).toBe(false);
   expect(await sniff(png + "00")).toBe(false);
-  expect(await isSupportedSource(new File(["not a PNG file"], "photo.png", { type: "image/png" }))).toBe(false);
+  expect(await sourceFormat(new File(["not a PNG file"], "photo.png", { type: "image/png" }))).toBe("unknown");
 });
 
 it("checks JPEG frame mode, scan markers and the end of the single image", async () => {

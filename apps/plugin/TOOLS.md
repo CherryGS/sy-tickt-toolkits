@@ -7,7 +7,7 @@ note for its design, code, data and checks.
 | Search terms | Effect | Tool and note |
 | --- | --- | --- |
 | Night, dark mode, image, invert, dim, brightness, 降低亮度, 恢复反色 | Change how local images look while reading | [night-image-dimming](src/tools/night-image-dimming/README.md) |
-| Paste, clipboard, image, screenshot, upload, AVIF, compress, storage, 粘贴, 压缩 | Reduce the file size of new pasted images | [automatic-avif](src/tools/automatic-avif/README.md) |
+| Paste, clipboard, image menu, screenshot, upload, AVIF, compress, asset, relink, toast, 粘贴, 压缩, 转换为 AVIF, 替换引用 | Choose smaller images on paste or convert an existing asset and relink its references | [automatic-avif](src/tools/automatic-avif/README.md) |
 | Tags, code, hierarchy, classification, expand, collapse, fold, 标签, 编码, 逐层, 展开, 折叠 | Group coded tags and step each branch one level with the panel buttons | [coded-tag-display](src/tools/coded-tag-display/README.md) |
 | Hover, tooltip, link, preview, Bilibili, BV, GitHub, 链接, 悬停, 预览, 分P | Read video or repository details in a note | [link-hover-card](src/tools/link-hover-card/README.md) |
 | Mobile, shorthand, quick capture, daily note, settings, sync, 闪念速记, 日记路径, 插件设置 | Set the mobile shorthand destination on desktop | [shorthand-settings](src/tools/shorthand-settings/README.md) |

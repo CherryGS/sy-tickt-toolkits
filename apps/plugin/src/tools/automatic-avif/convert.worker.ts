@@ -8,6 +8,6 @@ self.onmessage = async ({ data }: MessageEvent<Conversion>) => {
   } catch {
     // A single unreadable file or failed encode must not discard prior
     // selections or prevent processing of the rest of this batch.
-    self.postMessage(null);
+    self.postMessage("failed");
   }
 };

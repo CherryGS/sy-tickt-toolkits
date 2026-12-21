@@ -51,6 +51,8 @@ it("compares exact complete bytes and uses the current stem, extension and MIME 
   expect(file.size).toBe(1000);
   expect(candidateFile(new Uint8Array(900), job)).toMatchObject({ type: "image/avif", name: job.name, size: 900 });
   expect(candidateFile(new Uint8Array(901), job)).toBeUndefined();
+  expect(candidateFile(new Uint8Array(999), { ...job, manual: true })?.size).toBe(999);
+  expect(candidateFile(new Uint8Array(1000), { ...job, manual: true })).toBeUndefined();
 });
 
 it("encodes oriented pixels once and verifies the displayed result before selection", async () => {
@@ -67,13 +69,13 @@ it("encodes oriented pixels once and verifies the displayed result before select
 it("rejects changed dimensions, one changed alpha sample, missing bytes and a disguised PNG", async () => {
   for (const [w, h, alpha] of [[1, 2, 255], [2, 1, 254]]) {
     bitmapDisplay(w, h, alpha);
-    expect(await convert(job, async () => still)).toBeNull();
+    expect(await convert(job, async () => still)).toBe("failed");
   }
   const { decode } = bitmapDisplay();
-  expect(await convert(job, async () => new Uint8Array([137, 80, 78, 71]))).toBeNull();
+  expect(await convert(job, async () => new Uint8Array([137, 80, 78, 71]))).toBe("failed");
   expect(decode).toHaveBeenCalledOnce();
   bitmapDisplay();
-  expect(await convert(job, async () => null)).toBeNull();
+  expect(await convert(job, async () => null)).toBe("failed");
 });
 
 it("keeps decode failures local to the worker item and selects the qualified single-thread profile", async () => {
@@ -84,7 +86,7 @@ it("keeps decode failures local to the worker item and selects the qualified sin
   await import("./convert.worker");
   vi.stubGlobal("createImageBitmap", vi.fn().mockRejectedValue(new Error("Unreadable")));
   await worker.onmessage({ data: job });
-  expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith(null);
+  expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith("failed");
   bitmapDisplay();
   await worker.onmessage({ data: job });
   expect(encode).toHaveBeenCalledExactlyOnceWith(expect.any(Uint8ClampedArray), 2, 1, expect.objectContaining({

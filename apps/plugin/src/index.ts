@@ -1,4 +1,4 @@
-import { fetchSyncPost, getBackend, getFrontend, getModelByDockType, Plugin, Setting, showMessage } from "siyuan";
+import { fetchSyncPost, getBackend, getFrontend, getModelByDockType, hideMessage, Plugin, Setting, showMessage } from "siyuan";
 import { connectAutomaticAvif } from "./integration/automatic-avif";
 import { connectCodedTags } from "./integration/coded-tag-display";
 import { connectLinkHoverCard } from "./integration/link-hover-card";
@@ -14,7 +14,7 @@ export default class TickTToolkits extends Plugin {
 
   onload() {
     this.disconnectNightImages = connectNightImages(this, { fetchSyncPost, showMessage });
-    this.disconnectAutomaticAvif = connectAutomaticAvif(this);
+    this.disconnectAutomaticAvif = connectAutomaticAvif(this, { fetchSyncPost, showMessage, hideMessage });
     this.disconnectLinkHoverCard = connectLinkHoverCard(this, fetchSyncPost);
     this.applyShorthand = connectShorthandSettings(this, { Setting, fetchSyncPost, getBackend, getFrontend, showMessage });
   }
