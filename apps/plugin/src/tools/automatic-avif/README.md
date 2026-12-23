@@ -14,8 +14,11 @@ an asset and change references across notebooks. It retains the original.
 - [Selection](selection.ts) identifies positions to consider, preserves
   originals and applies the byte threshold. [Format checks](formats.ts)
   restrict conversion to supported still containers and pixel modes.
-  [Conversion](convert.ts) checks oriented dimensions and alpha by decoding
-  both versions in the browser. [Paste summaries](results.ts) include unchanged
+  Both triggers accept RGB matrix/curve ICC profiles up to 1 MiB in JPEG
+  APP2, PNG iCCP and WebP ICCP. Keep rejecting MPF, animations and ambiguous
+  profiles. [Conversion](convert.ts) decodes the original bytes with browser
+  color management and reads sRGB pixels, then checks oriented dimensions
+  and alpha against the decoded AVIF. [Paste summaries](results.ts) include unchanged
   images when measuring paste savings.
 - [Manual conversion](manual.ts) guards asset identity and concurrent
   invocations, verifies upload and preflight results and counts confirmed

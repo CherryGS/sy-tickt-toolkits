@@ -41,6 +41,10 @@ transparency. Small text and fine lines may lose detail. Metadata may
 be removed. **Only the selected version is uploaded.** Keep a separate
 copy if you need the original clipboard image.
 
+Both paste and manual conversion use sRGB pixels. Common RGB ICC profiles
+such as Display P3 are supported. Colors outside sRGB can lose saturation.
+Unsupported profiles, animations and multi-picture files keep their originals.
+
 The whole batch has three seconds. Unfinished, unsupported or unprofitable
 items keep their originals. Pasting a path, dropping files and using the
 file picker bypass conversion. Existing notes and assets stay unchanged.

@@ -2,15 +2,17 @@ import { isStillAvif, sourceFormat } from "./formats";
 import { candidateFile, type Conversion, type Outcome } from "./selection";
 
 async function displayedPixels(file: File) {
-  const image = await createImageBitmap(file, { imageOrientation: "from-image" });
+  // Keep the embedded profile through decode. Drawing into sRGB applies
+  // the color transform before the encoder receives untagged RGBA bytes.
+  const image = await createImageBitmap(file, { imageOrientation: "from-image", colorSpaceConversion: "default" });
   try {
     const { width, height } = image;
     const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const context = canvas.getContext("2d", { colorSpace: "srgb", willReadFrequently: true });
     if (!context) throw new Error("Unavailable canvas");
     context.drawImage(image, 0, 0);
     const pixels = context.getImageData(0, 0, width, height);
-    if (context.isContextLost()) throw new Error("Lost canvas");
+    if (context.isContextLost() || pixels.colorSpace !== "srgb") throw new Error("Unavailable sRGB pixels");
     return pixels;
   } finally {
     image.close();

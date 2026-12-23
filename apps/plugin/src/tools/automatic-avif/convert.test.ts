@@ -21,18 +21,19 @@ const file = new File([
 ], "test.copy.JPEG");
 const job = { file, name: "test.copy.avif" };
 
-function bitmapDisplay(width = 2, height = 1, alpha = 255) {
+function bitmapDisplay(width = 2, height = 1, alpha = 255, colorSpace = "srgb") {
   const close = vi.fn();
   const decode = vi.fn().mockResolvedValueOnce({ width: 2, height: 1, close })
     .mockResolvedValueOnce({ width, height, close });
   vi.stubGlobal("createImageBitmap", decode);
   vi.stubGlobal("OffscreenCanvas", class {
     constructor(readonly width: number, readonly height: number) {}
-    getContext() {
+    getContext(_type: string, options: CanvasRenderingContext2DSettings) {
+      expect(options.colorSpace).toBe("srgb");
       return {
         drawImage: vi.fn(), isContextLost: () => false,
         getImageData: () => ({
-          width: this.width, height: this.height,
+          width: this.width, height: this.height, colorSpace,
           data: new Uint8ClampedArray([250, 50, 32, 64, 16, 240, 230, close.mock.calls.length ? alpha : 255]),
         }),
       };
@@ -61,9 +62,18 @@ it("encodes oriented pixels once and verifies the displayed result before select
   const chosen = await convert(job, encode);
   expect(chosen).toMatchObject({ name: job.name, size: still.length, type: "image/avif" });
   expect(encode).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ width: 2, height: 1 }));
-  expect(decode).toHaveBeenNthCalledWith(1, file, { imageOrientation: "from-image" });
-  expect(decode).toHaveBeenNthCalledWith(2, chosen, { imageOrientation: "from-image" });
+  const options = { imageOrientation: "from-image", colorSpaceConversion: "default" };
+  expect(decode).toHaveBeenNthCalledWith(1, file, options);
+  expect(decode).toHaveBeenNthCalledWith(2, chosen, options);
   expect(close).toHaveBeenCalledTimes(2);
+});
+
+it("does not pass non-sRGB samples to the encoder", async () => {
+  const { close } = bitmapDisplay(2, 1, 255, "display-p3");
+  const encode = vi.fn(async () => still);
+  await expect(convert(job, encode)).rejects.toThrow("sRGB");
+  expect(encode).not.toHaveBeenCalled();
+  expect(close).toHaveBeenCalledOnce();
 });
 
 it("rejects changed dimensions, one changed alpha sample, missing bytes and a disguised PNG", async () => {
