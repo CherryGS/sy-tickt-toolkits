@@ -44,7 +44,8 @@ try {
   assert.ok(app.isPackaged && process.platform === "win32");
   assert.equal(process.cwd(), root);
   assert.equal(process.execPath, local("runtime/SiYuan.exe"));
-  const { resources, version, run } = JSON.parse(fs.readFileSync(local("request.json"), "utf8"));
+  const { resources, version, run, port: requestedPort } = JSON.parse(fs.readFileSync(local("request.json"), "utf8"));
+  assert.ok(Number.isInteger(requestedPort) && requestedPort > 1024 && requestedPort <= 65535 && requestedPort !== 6806);
   assert.equal(app.getVersion(), version);
   const pkg = JSON.parse(fs.readFileSync(path.join(resources, "app/package.json"), "utf8"));
   assert.equal(pkg.version, version);
@@ -72,14 +73,14 @@ try {
     assert.ok(args.includes("--workspace") && args[args.indexOf("--workspace") + 1] === workspace);
     assert.ok(!args.some(arg => /^--(home-dir|fixed-port|workspace=)/.test(arg)));
     port = Number(args[args.indexOf("--port") + 1]);
-    assert.ok(Number.isInteger(port) && port > 1024 && port !== 6806);
+    assert.equal(port, requestedPort);
     kernel = spawn(file, [...args, "--home-dir", home, "--fixed-port=false"], { ...options, windowsHide: true });
     kernel.on("error", fail);
     kernel.on("exit", () => { if (!closing) fail("Unexpected kernel exit"); });
     fs.writeFileSync(local("owned.json"), JSON.stringify({ run, port, pid: kernel.pid }));
     return kernel;
   };
-  process.argv = [process.execPath, "--workspace=" + workspace, "--lang=zh-CN", "--openAsHidden"];
+  process.argv = [process.execPath, "--workspace=" + workspace, "--port=" + requestedPort, "--lang=zh-CN", "--openAsHidden"];
   app.on("browser-window-created", (_, win) => {
     win.setSkipTaskbar(true);
     win.on("show", () => win.hide());

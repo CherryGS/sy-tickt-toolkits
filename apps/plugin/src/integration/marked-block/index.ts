@@ -2,10 +2,23 @@ import type * as SiYuan from "siyuan";
 import { actions, type Store } from "../../tools/marked-block-move";
 import { api, environment } from "./environment";
 import { deviceStore } from "./device";
-import { runDesktop } from "./runtime";
+import { runDesktop, type Stage } from "./runtime";
 import bootstrap from "./desktop.cjs?raw";
 
 type BlockMenu = SiYuan.IEventBusMap["click-blockicon"];
+
+const labels: Record<Stage, string> = {
+  prepare: "准备临时工作空间",
+  launch: "启动隔离桌面",
+  Single: "同文档移动单块",
+  Open: "跨文档移动连续块",
+  Closed: "关闭源文档后移动不连续块",
+  Edited: "拦截已修改的源块",
+  Folded: "移动折叠标题及其内容",
+  Nested: "移动含子项的列表项",
+  finish: "关闭桌面并清理临时文件",
+};
+const stages = Object.keys(labels);
 
 export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   const writable = () => window.siyuan.config?.readonly === false && !window.siyuan.isPublish;
@@ -28,13 +41,22 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     sy.showMessage(escaped.innerHTML, error ? 5000 : 3000, error ? "error" : "info", "sy-tickt-block-move");
   }
   let render: (() => void) | undefined;
+  let stage: Stage = "prepare";
   const tool = actions({
     current: () => current() && writable(), store, key: () => environment(sy).key,
     post: api(sy, current), notify, settings: () => { if (current()) plugin.openSetting(); },
     refresh: () => render?.(),
     check: async key => {
       const folder = process.getBuiltinModule("path").join(workspace, "data/plugins", plugin.name);
-      await runDesktop(process, environment(sy).version, key, folder, bootstrap, abort.signal);
+      try {
+        await runDesktop(process, environment(sy).version, key, folder, bootstrap, abort.signal, next => {
+          if (!current() || stages.indexOf(next) <= stages.indexOf(stage)) return;
+          stage = next;
+          render?.();
+        });
+      } finally {
+        stage = "prepare";
+      }
     },
   });
   plugin.setting ??= new sy.Setting({ width: "620px", height: "auto" });
@@ -45,18 +67,31 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     createActionElement() {
       const element = document.createElement("div");
       element.className = "fn__flex";
+      const details = document.createElement("div");
+      details.className = "fn__flex-1 fn__flex-center";
       const status = document.createElement("output");
-      status.className = "fn__flex-1 fn__flex-center";
+      const bar = document.createElement("progress");
+      bar.setAttribute("aria-label", "块移动验证进度");
+      bar.max = stages.length;
+      bar.style.cssText = "width:100%;height:8px;accent-color:var(--b3-theme-primary)";
+      details.append(status, bar);
       const button = document.createElement("button");
       button.type = "button";
       button.className = "b3-button b3-button--outline fn__flex-center";
       button.onclick = () => void tool.check();
-      element.append(status, button);
+      element.style.gap = "16px";
+      element.append(details, button);
       render = () => {
         const env = environment(sy);
-        status.textContent = "思源 " + (env.version || "版本未知") + " · " + tool.state();
+        const checking = tool.busy() === "verify";
+        const step = stages.indexOf(stage) + 1;
+        const message = checking ? `验证中 ${step}/${stages.length} · ${labels[stage]}` : tool.state();
+        status.textContent = "思源 " + (env.version || "版本未知") + " · " + message;
+        bar.hidden = !checking;
+        bar.value = step - 1;
+        bar.setAttribute("aria-valuetext", message);
         button.disabled = !!tool.busy() || !env.key || !current();
-        button.textContent = tool.busy() === "verify" ? "验证中…" : tool.passed() ? "重新验证" : "验证块移动";
+        button.textContent = checking ? "验证中…" : tool.passed() ? "重新验证" : "验证块移动";
       };
       render();
       return element;

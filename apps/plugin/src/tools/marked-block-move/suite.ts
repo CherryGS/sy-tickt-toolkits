@@ -74,8 +74,10 @@ type Trial = {
   edit?: Block;
 };
 
+export type TrialName = "Single" | "Open" | "Closed" | "Edited" | "Folded" | "Nested";
+
 // Only the isolated desktop entry calls this after validating the private workspace.
-export async function runSuite(sy: any, app: any, request: Post): Promise<void> {
+export async function runSuite(sy: any, app: any, request: Post, progress?: (name: TrialName) => void): Promise<void> {
   const post: Post = (path, body) => bounded(path, request(path, body));
   const notebook = validID((await post("/api/notebook/createNotebook", { name: "Move verification" })).notebook?.id);
   // Mounting even an empty notebook queues a metadata rebuild. Probe the
@@ -172,6 +174,7 @@ export async function runSuite(sy: any, app: any, request: Post): Promise<void> 
     await verify("redo", after);
   }
 
+  progress?.("Single");
   const same = await create("Single", ["First", "Move", "Gap", "Anchor", "End"]);
   const s = same.blocks;
   await trial({
@@ -179,7 +182,8 @@ export async function runSuite(sy: any, app: any, request: Post): Promise<void> 
     invalid: [s[1]!, s[2]!], after: [[s[0]!, s[2]!, s[1]!, s[3]!, s[4]!]],
   });
 
-  for (const name of ["Open", "Closed", "Edited"]) {
+  for (const name of ["Open", "Closed", "Edited"] as const) {
+    progress?.(name);
     const source = await create(name, ["First", "One", "Two", "Three", "End"]);
     const target = await create(name + " destination", ["Start", "Anchor", "Last"]);
     const a = source.blocks;
@@ -200,6 +204,7 @@ export async function runSuite(sy: any, app: any, request: Post): Promise<void> 
     });
   }
 
+  progress?.("Folded");
   const section = await create("Folded", ["Intro", "## Section", "Hidden", "## Middle", "Anchor", "## End", "Tail"]);
   const h = section.blocks;
   await trial({
@@ -207,6 +212,7 @@ export async function runSuite(sy: any, app: any, request: Post): Promise<void> 
     after: [[h[0]!, h[3]!, h[4]!, h[1]!, h[2]!, h[5]!, h[6]!]],
   });
 
+  progress?.("Nested");
   const listNote = await create("Nested", ["Intro", "- Parent\n  - Child\n- Stay", "End"]);
   const target = await create("List destination", ["Start", "Anchor", "Last"]);
   const list = listNote.blocks[1]!;

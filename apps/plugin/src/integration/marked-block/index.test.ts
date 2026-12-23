@@ -70,7 +70,19 @@ it.runIf(process.platform === "win32")("keeps a single check across settings reo
   let finish!: () => void;
   vi.mocked(runDesktop).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   first.click();
+  const progress = vi.mocked(runDesktop).mock.calls[0]![6];
+  progress("Open");
   const reopened = open();
+  const bar = reopened.parentElement!.querySelector("progress")!;
+  expect(bar.hidden).toBe(false);
+  expect(bar.max).toBe(9);
+  expect(bar.value).toBe(3);
+  expect(reopened.parentElement!.textContent).toContain("4/9 · 跨文档移动连续块");
+  progress("Single");
+  expect(bar.value).toBe(3);
+  progress("finish");
+  expect(bar.value).toBe(8);
+  expect(reopened.parentElement!.textContent).not.toContain("验证通过");
   expect(reopened.disabled).toBe(true);
   reopened.click();
   expect(runDesktop).toHaveBeenCalledOnce();
@@ -80,4 +92,28 @@ it.runIf(process.platform === "win32")("keeps a single check across settings reo
   finish();
   await new Promise(resolve => setTimeout(resolve, 10));
   expect(sy.showMessage).not.toHaveBeenCalled();
+});
+
+it.runIf(process.platform === "win32")("hides progress on failure and starts a retry from the first stage", async () => {
+  const f = setup();
+  vi.stubGlobal("process", { ...process, versions: { ...process.versions, electron: "44" } });
+  const disconnect = f.connect()!;
+  const row = f.items[0]!.createActionElement();
+  const bar = row.querySelector("progress")!;
+  const button = row.querySelector("button")!;
+  expect(bar.hidden).toBe(true);
+  vi.mocked(runDesktop).mockImplementationOnce(async (...args) => {
+    args[6]("Folded");
+    throw Error("测试中断");
+  }).mockResolvedValueOnce(undefined);
+  button.click();
+  expect(bar.value).toBe(6);
+  await vi.waitFor(() => expect(row.textContent).toContain("测试中断"));
+  expect(bar.hidden).toBe(true);
+  button.click();
+  expect(row.textContent).toContain("1/9 · 准备临时工作空间");
+  expect(bar.value).toBe(0);
+  await vi.waitFor(() => expect(row.textContent).toContain("验证通过"));
+  expect(bar.hidden).toBe(true);
+  disconnect();
 });

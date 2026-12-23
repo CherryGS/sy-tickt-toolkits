@@ -29,7 +29,9 @@ export default class Verifier extends sy.Plugin {
       if (history.length !== 1 || history[0] !== at("workspace")) throw Error("工作空间未隔离");
       // Let the first desktop layout finish creating its default notebook.
       await new Promise(resolve => setTimeout(resolve, 1000));
-      await runSuite(sy, this.app, api(sy, valid));
+      await runSuite(sy, this.app, api(sy, valid), name => {
+        try { fs.writeFileSync(at("stage"), name); } catch { /* Progress is optional. */ }
+      });
       report.ok = valid();
     } catch (e) {
       report.reason = e instanceof Error ? e.message : "测试未通过";

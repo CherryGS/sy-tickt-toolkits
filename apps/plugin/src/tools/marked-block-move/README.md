@@ -23,11 +23,16 @@ and ambiguous selections are excluded.
   `%LOCALAPPDATA%/sy-tickt-toolkits/block-move.json`.
 - [runtime.ts](../../integration/marked-block/runtime.ts) copies the
   desktop runtime to a fresh temporary tree on manual verification only.
+  It probes a free port on `127.0.0.1` and supplies `--port` to avoid the
+  all-interface probe in SiYuan 3.9's `getAvailablePort`. Check that the
+  temporary executable creates no new Windows Firewall prompt on upgrade.
   [desktop.cjs](../../integration/marked-block/desktop.cjs) redirects
   desktop startup, constrains kernel arguments and controls shutdown.
   [fixture.ts](../../integration/marked-block/fixture.ts) is the separate
   `move-check.js` entry for this temporary workspace. It runs
   [suite.ts](suite.ts) against generated documents through the same engine.
+  The temporary `stage` file reports the current trial for settings only.
+  Progress never counts as proof of completion.
   Package both JavaScript entries and assets together. No verifier plugin
   is installed in the user's workspace.
 

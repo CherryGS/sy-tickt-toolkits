@@ -1,4 +1,5 @@
 import type { ChildProcess } from "node:child_process";
+import type { TrialName } from "../../tools/marked-block-move";
 
 export type NodeHost = Pick<NodeJS.Process, "execPath" | "env" | "getBuiltinModule" | "platform" | "versions">;
 
@@ -7,6 +8,24 @@ export interface Request {
   version: string;
   key: string;
   resources: string;
+}
+
+// SiYuan 3.9 otherwise probes with listen(0) on all interfaces in the
+// temporary executable. Pick the port on loopback and pass it via --port.
+export function loopbackPort(node: NodeHost) {
+  return new Promise<number>((resolve, reject) => {
+    const server = node.getBuiltinModule("net").createServer(socket => socket.destroy());
+    const failed = () => reject(Error("无法分配本机验证端口"));
+    server.once("error", failed);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      server.close(error => {
+        if (error || !addr || typeof addr === "string" || addr.address !== "127.0.0.1" ||
+            addr.port <= 1024 || addr.port === 6806) return failed();
+        resolve(addr.port);
+      });
+    });
+  });
 }
 
 export async function prepare(node: NodeHost, root: string, request: Request, bootstrap: string, fixture: string) {
@@ -25,7 +44,6 @@ export async function prepare(node: NodeHost, root: string, request: Request, bo
     "workspace/data/storage/petal", folder]) await fs.mkdir(at(dir), { recursive: true });
   const json = (name: string, obj: unknown) => fs.writeFile(at(name), JSON.stringify(obj), { flag: "wx" });
   // Never copy a workspace or the user's installed plugins into the trust-enabled test instance.
-  await json("request.json", request);
   await json("home/.config/siyuan/workspace.json", [at("workspace")]);
   await json("runtime/resources/app/package.json", { name: plugin, version: request.version, main: "desktop.cjs" });
   await fs.writeFile(at("runtime/resources/app/desktop.cjs"), bootstrap);
@@ -47,6 +65,7 @@ export async function prepare(node: NodeHost, root: string, request: Request, bo
   for (const name of await fs.readdir(path.join(install, "locales"))) {
     if (name.endsWith(".pak")) await fs.copyFile(path.join(install, "locales", name), at("runtime/locales", name));
   }
+  await json("request.json", { ...request, port: await loopbackPort(node) });
 }
 
 export async function cleanup(node: NodeHost, root: string) {
@@ -98,7 +117,10 @@ function waitForExit(child: ChildProcess, cancel: () => void, signal: AbortSigna
   });
 }
 
-export async function runDesktop(node: NodeHost, version: string, key: string, pluginDir: string, bootstrap: string, signal: AbortSignal) {
+export type Stage = "prepare" | "launch" | TrialName | "finish";
+
+export async function runDesktop(node: NodeHost, version: string, key: string, pluginDir: string, bootstrap: string,
+  signal: AbortSignal, progress: (stage: Stage) => void) {
   const fs = node.getBuiltinModule("fs");
   const path = node.getBuiltinModule("path");
   const fixture = await fs.promises.readFile(path.join(pluginDir, "move-check.js"), "utf8");
@@ -109,11 +131,25 @@ export async function runDesktop(node: NodeHost, version: string, key: string, p
   try {
     await prepare(node, root, { run, version, key, resources }, bootstrap, fixture);
     signal.throwIfAborted();
+    progress("launch");
     const child = node.getBuiltinModule("child_process").spawn(path.join(root, "runtime/SiYuan.exe"),
       ["--user-data-dir=" + path.join(root, "profile")], { cwd: root, windowsHide: true, stdio: "ignore" });
-    await waitForExit(child, () => {
-      try { fs.writeFileSync(path.join(root, "abort"), run); } catch { /* The independent desktop deadline still applies. */ }
-    }, signal);
+    // Stage updates are advisory. Only the final report and clean exit can qualify a run.
+    const timer = setInterval(() => {
+      if (signal.aborted) return;
+      try {
+        if (fs.existsSync(path.join(root, "done"))) progress("finish");
+        else if (fs.existsSync(path.join(root, "stage"))) progress(fs.readFileSync(path.join(root, "stage"), "utf8") as TrialName);
+      } catch { /* The next poll can pick up a concurrent update. */ }
+    }, 250);
+    try {
+      await waitForExit(child, () => {
+        try { fs.writeFileSync(path.join(root, "abort"), run); } catch { /* The independent desktop deadline still applies. */ }
+      }, signal);
+    } finally {
+      clearInterval(timer);
+    }
+    progress("finish");
     const result = JSON.parse(await fs.promises.readFile(path.join(root, "done"), "utf8"));
     if (result.run !== run || result.key !== key || result.ok !== true) {
       throw Error(typeof result.reason === "string" ? result.reason.slice(0, 150) : "验证证据不足");
