@@ -1,0 +1,150 @@
+import { capture, place, type Context, type Mark, type Post } from "./engine";
+import { identify } from "./evidence";
+import { currentPass, verify, type Store } from "./eligibility";
+
+export interface Controls {
+  store: Store;
+  key(): string;
+  current(): boolean;
+  post: Post;
+  notify(text: string, error?: boolean): void;
+  refresh(): void;
+  settings(): void;
+  check(key: string): Promise<void>;
+}
+
+export type Action = { label: string; click?: () => void; disabled?: boolean };
+
+export function actions(host: Controls) {
+  let source: { mark: Mark; pass: string } | undefined;
+  let busy: "verify" | "move" | undefined;
+  const pass = () => currentPass(host.store, host.key());
+  const report = (text: string, error = false) => {
+    if (host.current()) host.notify(text, error);
+  };
+
+  function state() {
+    const token = pass();
+    if (source && source.pass !== token) source = undefined;
+    if (busy === "verify") return "正在验证，请稍候…";
+    if (!host.key()) return "无法确认桌面与内核版本，块移动已停用";
+    if (token) return "验证通过，可在块菜单中标记移动源";
+    try {
+      const record = host.store.read();
+      if (record && record.key !== host.key()) return "版本或验证规则已变化，请重新验证";
+      if (record?.status === "failed") return "验证失败，块移动已停用。" + (record.reason ?? "");
+      if (record?.status === "pending") return "验证尚未完成。如已中断，请重新验证";
+      return "尚未验证，块移动已停用";
+    } catch { return "验证记录不可读，请重新验证"; }
+  }
+
+  async function check() {
+    if (busy || !host.current()) return;
+    busy = "verify";
+    host.refresh();
+    try {
+      await verify(host.store, host.key, host.check, host.current, () => { source = undefined; });
+      report("块移动验证通过，请在块菜单中标记移动源");
+    } catch (e) {
+      report("块移动验证未通过。" + (e instanceof Error ? e.message : "请稍后重试"), true);
+    } finally {
+      busy = undefined;
+      if (host.current()) host.refresh();
+    }
+  }
+
+  function menu(ctx: Context): Action[] {
+    if (!host.current()) return [];
+    let original;
+    try { original = identify(ctx); } catch { return []; }
+    const token = pass();
+    if (source && source.pass !== token) source = undefined;
+    if (busy === "move") return [{ label: "正在处理块移动…", disabled: true }];
+    if (busy || !token) return [{ label: busy ? "块移动验证中…" : "块移动需验证…", click: host.settings }];
+    const previous = source;
+    const n = previous?.mark.ids.length;
+    const multiple = ctx.blocks.length > 1;
+    const same = () => {
+      if (!host.current() || previous !== source || token !== pass()) return false;
+      try {
+        const current = identify(ctx);
+        return original.root === current.root && original.notebook === current.notebook &&
+          original.ids.join() === current.ids.join();
+      } catch { return false; }
+    };
+    function stale() {
+      if (!pass()) {
+        source = undefined;
+        report("块移动需重新验证，验证通过后请重新标记", true);
+      } else report("菜单已过期，请重新打开块菜单", true);
+    }
+
+    async function perform(kind: "capture" | "before" | "after") {
+      if (busy || !same()) return stale();
+      busy = "move";
+      host.refresh();
+      let submitted = false;
+      const uncertain = () => report("移动结果未确认，标记已清除，请先检查原位置和目标位置", true);
+      const timer = setTimeout(() => report(kind === "capture" ? "正在核对源块…" : "正在处理块移动…"), 1000);
+      try {
+        await host.store.exclusive(async () => {
+          if (!same()) return stale();
+          if (kind === "capture") {
+            try {
+              const mark = await capture(ctx, host.post);
+              if (!same()) return stale();
+              source = { mark, pass: token };
+              const extra = (mark.folded ? "，折叠内容将一起移动" : "") + (mark.nested ? "，子项将一起移动" : "");
+              report((previous ? "已改为标记 " : "已标记 ") + mark.ids.length + " 个选中块" + extra + "，请在目标块菜单中选择位置");
+            } catch {
+              if (!same()) return stale();
+              report("无法确认所选块，请重新选择" + (previous ? "。已保留原标记" : ""), true);
+            }
+            return;
+          }
+          if (!previous) return;
+          const result = await place(previous.mark, ctx, kind, host.post, () => {
+            if (submitted || !same()) return false;
+            source = undefined;
+            submitted = true;
+            return true;
+          });
+          if (submitted) {
+            if (result !== "moved") return uncertain();
+            return report("已将 " + n + " 个选中块移到目标块" + (kind === "before" ? "前" : "后"));
+          }
+          if (token !== pass() || result === "unavailable") return stale();
+          if (result === "target") return report("此处无法移动，已保留标记，请换个位置", true);
+          source = undefined;
+          report("源块已变化或无法核实，请重新标记", true);
+        });
+      } catch {
+        if (submitted) uncertain();
+        else report("无法开始操作，请检查其他窗口是否正在验证或移动", true);
+      } finally {
+        clearTimeout(timer);
+        busy = undefined;
+        if (host.current()) host.refresh();
+      }
+    }
+    if (!previous) return [{ label: "标记为移动源", click: () => void perform("capture") }];
+    const items: Action[] = [];
+    if (!multiple) {
+      const folded = ctx.blocks[0]!.dataset.type === "NodeHeading" && ctx.blocks[0]!.getAttribute("fold") === "1";
+      items.push(
+        { label: "移动到此块前（" + n + "）", click: () => void perform("before") },
+        { label: (folded ? "移动到折叠章节后" : "移动到此块后") + "（" + n + "）", click: () => void perform("after") },
+      );
+    }
+    items.push({
+      label: multiple ? "取消标记（" + n + "）" : "取消标记",
+      click() {
+        if (busy || !same()) return stale();
+        source = undefined;
+        report("已取消移动标记");
+      },
+    }, { label: multiple ? "改为标记所选块" : "改为标记此块", click: () => void perform("capture") });
+    return items;
+  }
+  return { menu, check, state, busy: () => busy, passed: () => !!pass() };
+}

@@ -1,0 +1,39 @@
+# Move marked blocks
+
+See the [move contract](../../../../../project-doc/design/standard/marked-block-move/summary.md)
+and [interaction contract](../../../../../project-doc/design/webui/marked-block-actions/summary.md).
+The tool accepts top-level paragraphs and headings in document order,
+including nonadjacent selections, and individual list items. A folded
+heading carries its section. Embedded results, database rows, columns
+and ambiguous selections are excluded.
+
+- The [adapter](../../integration/marked-block/index.ts) appends a section
+  to the existing plugin settings and binds the native block menu and toasts.
+  The shorthand form remains independently owned.
+- [actions.ts](actions.ts) owns the window-local mark, menu states and
+  submission boundary. Never retry an unconfirmed native drop.
+- [engine.ts](engine.ts) combines [saved and live checks](evidence.ts)
+  with [SiYuan gutter gestures](drag.ts). It keeps the host transfer
+  payload in memory, including the editor HTML. No personal content is
+  written to the verification record.
+- [eligibility.ts](eligibility.ts) defines the version key. Bump the
+  move or suite revision when changing the corresponding behavior.
+  [device.ts](../../integration/marked-block/device.ts) serializes
+  operations across windows and stores the local result under
+  `%LOCALAPPDATA%/sy-tickt-toolkits/block-move.json`.
+- [runtime.ts](../../integration/marked-block/runtime.ts) copies the
+  desktop runtime to a fresh temporary tree on manual verification only.
+  [desktop.cjs](../../integration/marked-block/desktop.cjs) redirects
+  desktop startup, constrains kernel arguments and controls shutdown.
+  [fixture.ts](../../integration/marked-block/fixture.ts) is the separate
+  `move-check.js` entry for this temporary workspace. It runs
+  [suite.ts](suite.ts) against generated documents through the same engine.
+  Package both JavaScript entries and assets together. No verifier plugin
+  is installed in the user's workspace.
+
+Run `pnpm check` and the [Windows interaction checks](../../../../../project-doc/design/webui/marked-block-actions/probes/host.md#pending-interaction-checks)
+in a disposable desktop. Check the actual build, startup without a kernel
+launch by this tool, the native menus, fresh and interrupted verification,
+cleanup and restart. An unrecognized link or locked file can leave a
+temporary directory. Investigate its ownership before manual cleanup.
+Removing the tool also requires removing its verifier build mode.

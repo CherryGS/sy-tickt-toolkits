@@ -1,0 +1,225 @@
+import { capture, place, type Context, type Post } from "./engine";
+import { children, saved, validID, type Block, type Note } from "./suite-evidence";
+
+const limit = 10_000;
+
+function requireEvidence(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new Error(message);
+}
+
+async function bounded<T>(label: string, operation: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([operation, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label)), limit);
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function wait(label: string, ready: () => unknown) {
+  const deadline = performance.now() + limit;
+  while (performance.now() < deadline) {
+    if (await ready() && performance.now() < deadline) return;
+    await new Promise(resolve => setTimeout(resolve, 80));
+  }
+  throw new Error(label);
+}
+
+function element(editor: any, block: Block): HTMLElement | null {
+  return editor?.wysiwyg?.element?.querySelector(`[data-node-id="${block.id}"]`);
+}
+
+function context(protyle: any, selection: Block[]): Context {
+  const blocks = selection.map(block => {
+    const node = element(protyle, block);
+    requireEvidence(node?.isConnected, "Missing fixture block");
+    return node;
+  });
+  blocks[0]!.scrollIntoView({ block: "center", behavior: "instant" });
+  return { protyle, blocks };
+}
+
+async function undo(editor: any, notes: Note[]) {
+  const operation = bounded("Native undo timed out", editor.undo.undo(editor));
+  if (notes.length === 1) return operation;
+
+  // Only accept SiYuan's cross-document undo for these two generated notes.
+  const confirm = wait("Missing cross-document undo prompt", () => {
+    const prompt = document.querySelector('[data-undo-confirmation="true"]');
+    if (!prompt) return false;
+    const names = prompt.querySelector("div")?.innerText.split("\n").map(line => line.trim());
+    requireEvidence(names?.length === notes.length && notes.every(note => names.includes("• " + note.path)),
+      "Unexpected documents in undo prompt");
+    const button = prompt.closest('[role="dialog"]')?.querySelector<HTMLButtonElement>("#confirmDialogConfirmBtn");
+    requireEvidence(button, "Missing undo button");
+    button.click();
+    return true;
+  });
+  await Promise.all([operation, confirm]);
+}
+
+type Trial = {
+  before: Note[];
+  after: Block[][];
+  selection: Block[];
+  anchor: Block;
+  side: "before" | "after";
+  reference: Block;
+  invalid?: Block[];
+  close?: boolean;
+  folded?: boolean;
+  nested?: boolean;
+  edit?: Block;
+};
+
+// Only the isolated desktop entry calls this after validating the private workspace.
+export async function runSuite(sy: any, app: any, request: Post): Promise<void> {
+  const post: Post = (path, body) => bounded(path, request(path, body));
+  const notebook = validID((await post("/api/notebook/createNotebook", { name: "Move verification" })).notebook?.id);
+  // Mounting even an empty notebook queues a metadata rebuild. Probe the
+  // same path index used for creation, so no write needs to be retried.
+  await wait("Notebook metadata unavailable", async () => {
+    try {
+      const ids = await post("/api/filetree/getIDsByHPath", { notebook, path: "/Single" });
+      requireEvidence(Array.isArray(ids) && !ids.length, "Unexpected fixture path");
+      return true;
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("document metadata is not ready")) return false;
+      throw error;
+    }
+  });
+
+  async function create(name: string, lines: string[]): Promise<Note> {
+    const path = "/" + name;
+    const id = validID(await post("/api/filetree/createDocWithMd", { notebook, path, markdown: lines.join("\n\n") }));
+    const blocks = await children(post, id);
+    requireEvidence(blocks.length === lines.length && lines.every((line, i) => {
+      const block = blocks[i]!;
+      if (line.startsWith("- ")) return block.type === "l";
+      if (line.startsWith("((")) return block.type === "p";
+      const heading = line.startsWith("## ");
+      return block.type === (heading ? "h" : "p") && block.content === line.replace(/^## /, "");
+    }), "Unexpected initial content in " + path);
+    return { id, path, blocks };
+  }
+
+  const find = (note: Note) => sy.getAllEditor().find((item: any) => item.protyle?.block?.rootID === note.id)?.protyle;
+
+  async function open(note: Note, selection: Block[]) {
+    await bounded("Opening " + note.path, sy.openTab({ app, doc: { id: note.id }, removeCurrentTab: false }));
+    await wait("Loading " + note.path, () => {
+      const editor = find(note);
+      return selection.every(block => element(editor, block)?.offsetWidth);
+    });
+    return find(note);
+  }
+
+  async function trial(t: Trial) {
+    const source = t.before[0]!;
+    const destination = t.before.at(-1)!;
+    const label = source.path + " ";
+    const after = t.before.map((note, i) => ({ ...note, blocks: t.after[i]! }));
+    if (t.folded) await post("/api/block/foldBlock", { id: t.selection[0]!.id });
+    const link = await create(source.path.slice(1) + " reference", [`((${t.reference.id} 'Reference'))`]);
+    const ref = { root: link.id, block: link.blocks[0]!.id, target: t.reference.id };
+    const verify = (stage: string, notes: Note[]) => wait(label + stage, () => saved(post, notes, ref));
+    await verify("baseline", t.before);
+
+    const editor = await open(source, t.selection);
+    const ctx = context(editor, t.selection);
+    if (t.folded) requireEvidence(ctx.blocks[0]!.getAttribute("fold") === "1" && !element(editor, t.reference)?.offsetWidth,
+      label + "section not hidden");
+    const selected = "protyle-wysiwyg--select";
+    if (ctx.blocks.length > 1) ctx.blocks.forEach(node => node.classList.add(selected));
+    const mark = await capture(ctx, post);
+    ctx.blocks.forEach(node => node.classList.remove(selected));
+    requireEvidence(mark.folded === !!t.folded && mark.nested === !!t.nested &&
+      mark.ids.length === t.selection.length && t.selection.every((b, i) => mark.ids[i] === b.id), label + "capture");
+
+    async function attempt(target: any, block: Block, expected: "target" | "source" | "moved") {
+      let submitted = 0;
+      const result = await place(mark, context(target, [block]), t.side, post,
+        () => ++submitted === 1 && expected === "moved");
+      requireEvidence(submitted === Number(expected === "moved"), label + "unexpected submission count " + submitted);
+      requireEvidence(result === expected, label + "expected " + expected + ", got " + result);
+    }
+    for (const invalid of t.invalid ?? []) await attempt(editor, invalid, "target");
+    await verify("mark changed documents", t.before);
+
+    const target = source === destination ? editor : await open(destination, [t.anchor]);
+    if (t.close) {
+      const tab = editor.model.parent;
+      const root = editor.wysiwyg.element;
+      await bounded(label + "closing tab", Promise.resolve(tab.parent.removeTab(tab.id, false, false)));
+      await wait(label + "source still open", () => !root.isConnected && !find(source));
+    } else {
+      requireEvidence(find(source) === editor && editor.wysiwyg.element.isConnected, label + "source closed");
+    }
+    if (t.edit) {
+      await post("/api/block/updateBlock", { id: t.edit.id, dataType: "markdown", data: "Changed" });
+      await verify("edit missing", after);
+      await attempt(target, t.anchor, "source");
+      await verify("stale source moved", after);
+      return;
+    }
+    await attempt(target, t.anchor, "moved");
+    await verify("move", after);
+    await undo(target, t.before);
+    await verify("undo", t.before);
+    await bounded(label + "native redo", target.undo.redo(target));
+    await verify("redo", after);
+  }
+
+  const same = await create("Single", ["First", "Move", "Gap", "Anchor", "End"]);
+  const s = same.blocks;
+  await trial({
+    before: [same], selection: [s[1]!], reference: s[1]!, anchor: s[3]!, side: "before",
+    invalid: [s[1]!, s[2]!], after: [[s[0]!, s[2]!, s[1]!, s[3]!, s[4]!]],
+  });
+
+  for (const name of ["Open", "Closed", "Edited"]) {
+    const source = await create(name, ["First", "One", "Two", "Three", "End"]);
+    const target = await create(name + " destination", ["Start", "Anchor", "Last"]);
+    const a = source.blocks;
+    const b = target.blocks;
+    const openTabs = name === "Open";
+    const second = a[openTabs ? 2 : 3]!;
+    await trial({
+      before: [source, target], selection: [a[1]!, second], reference: second,
+      anchor: b[1]!, side: openTabs ? "after" : "before", close: !openTabs,
+      ...(name === "Edited" ? {
+        edit: second, after: [a.map(block => block === second ? { ...block, content: "Changed" } : block), b],
+      } : {
+        after: [
+          [a[0]!, a[openTabs ? 3 : 2]!, a[4]!],
+          openTabs ? [b[0]!, b[1]!, a[1]!, second, b[2]!] : [b[0]!, a[1]!, second, b[1]!, b[2]!],
+        ],
+      }),
+    });
+  }
+
+  const section = await create("Folded", ["Intro", "## Section", "Hidden", "## Middle", "Anchor", "## End", "Tail"]);
+  const h = section.blocks;
+  await trial({
+    before: [section], selection: [h[1]!], folded: true, reference: h[2]!, anchor: h[4]!, side: "after",
+    after: [[h[0]!, h[3]!, h[4]!, h[1]!, h[2]!, h[5]!, h[6]!]],
+  });
+
+  const listNote = await create("Nested", ["Intro", "- Parent\n  - Child\n- Stay", "End"]);
+  const target = await create("List destination", ["Start", "Anchor", "Last"]);
+  const list = listNote.blocks[1]!;
+  const [item, stay] = list.children;
+  const child = item?.children[1]?.children[0]?.children[0];
+  requireEvidence(item?.type === "i" && stay?.type === "i" && list.children.length === 2 &&
+    item.children[0]?.content === "Parent" && child?.content === "Child", "Missing nested item");
+  await trial({
+    before: [listNote, target], selection: [item], nested: true, close: true,
+    reference: child, invalid: [child], anchor: target.blocks[1]!, side: "after",
+    after: [
+      [listNote.blocks[0]!, { ...list, children: [stay] }, listNote.blocks[2]!],
+      [target.blocks[0]!, target.blocks[1]!, { ...list, id: "", children: [item] }, target.blocks[2]!],
+    ],
+  });
+}

@@ -1,0 +1,124 @@
+import type { ChildProcess } from "node:child_process";
+
+export type NodeHost = Pick<NodeJS.Process, "execPath" | "env" | "getBuiltinModule" | "platform" | "versions">;
+
+export interface Request {
+  run: string;
+  version: string;
+  key: string;
+  resources: string;
+}
+
+export async function prepare(node: NodeHost, root: string, request: Request, bootstrap: string, fixture: string) {
+  const fs = node.getBuiltinModule("fs").promises;
+  const path = node.getBuiltinModule("path");
+  const at = (...parts: string[]) => path.join(root, ...parts);
+  const install = path.dirname(node.execPath);
+  if (node.platform !== "win32" || path.basename(node.execPath) !== "SiYuan.exe" ||
+      path.join(install, "resources") !== request.resources || await fs.realpath(root) !== root ||
+      (await fs.readdir(root)).length) throw Error("无法确认独立测试目录");
+  const manifest = JSON.parse(await fs.readFile(path.join(request.resources, "app/package.json"), "utf8"));
+  if (manifest.version !== request.version) throw Error("桌面版本不匹配");
+  const plugin = "sy-move-verifier";
+  const folder = "workspace/data/plugins/" + plugin;
+  for (const dir of ["home/.config/siyuan", "profile", "scratch", "appData", "runtime/resources/app", "workspace/conf",
+    "workspace/data/storage/petal", folder]) await fs.mkdir(at(dir), { recursive: true });
+  const json = (name: string, obj: unknown) => fs.writeFile(at(name), JSON.stringify(obj), { flag: "wx" });
+  // Never copy a workspace or the user's installed plugins into the trust-enabled test instance.
+  await json("request.json", request);
+  await json("home/.config/siyuan/workspace.json", [at("workspace")]);
+  await json("runtime/resources/app/package.json", { name: plugin, version: request.version, main: "desktop.cjs" });
+  await fs.writeFile(at("runtime/resources/app/desktop.cjs"), bootstrap);
+  await json("workspace/conf/conf.json", { bazaar: { trust: true }, system: { networkServe: false } });
+  await json("workspace/data/storage/petal/petals.json", [{ name: plugin, enabled: true }]);
+  await json(folder + "/plugin.json", {
+    name: plugin, author: "TickT", version: "0.1.0", minAppVersion: "3.9.0",
+    backends: ["windows"], frontends: ["desktop"],
+    displayName: { default: plugin }, description: { default: "Disposable block move verification" },
+  });
+  await fs.writeFile(at(folder, "index.js"), fixture);
+  await fs.writeFile(at(folder, "README.md"), "Disposable check");
+  for (const file of await fs.readdir(install, { withFileTypes: true })) {
+    if (file.isFile() && /^(SiYuan\.exe|vk_swiftshader_icd\.json|.+\.(dll|pak|bin|dat))$/i.test(file.name)) {
+      await fs.copyFile(path.join(install, file.name), at("runtime", file.name));
+    }
+  }
+  await fs.mkdir(at("runtime/locales"));
+  for (const name of await fs.readdir(path.join(install, "locales"))) {
+    if (name.endsWith(".pak")) await fs.copyFile(path.join(install, "locales", name), at("runtime/locales", name));
+  }
+}
+
+export async function cleanup(node: NodeHost, root: string) {
+  const fs = node.getBuiltinModule("fs").promises;
+  const path = node.getBuiltinModule("path");
+  if (await fs.realpath(root) !== root || !/^sy-block-check-[a-zA-Z0-9]+$/.test(path.basename(root))) {
+    throw Error("无法确认临时目录归属");
+  }
+  async function inspect(dir: string) {
+    for (const file of await fs.readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, file.name);
+      if (file.isSymbolicLink()) {
+        if (full !== path.join(root, "workspace/temp/install-shared") ||
+          await fs.realpath(full) !== path.join(root, "home/.config/siyuan/install")) throw Error("临时目录存在未知链接");
+        await fs.unlink(full);
+      } else if (file.isDirectory()) await inspect(full);
+    }
+  }
+  await inspect(root);
+  await fs.rm(root, { recursive: true, maxRetries: 6, retryDelay: 200 });
+  try { await fs.lstat(root); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw e;
+  }
+  throw Error("测试目录仍存在");
+}
+
+function waitForExit(child: ChildProcess, cancel: () => void, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      if (timer) return;
+      cancel();
+      timer = setTimeout(() => child.kill(), 15000);
+    };
+    const limit = setTimeout(stop, 100000);
+    signal.addEventListener("abort", stop, { once: true });
+    if (signal.aborted) stop();
+    const end = (code: number | null) => {
+      clearTimeout(limit);
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+      if (timer) reject(Error("验证已中断或超时"));
+      else if (code !== 0) reject(Error("隔离桌面启动或退出失败"));
+      else resolve();
+    };
+    child.once("error", () => end(null));
+    child.once("exit", end);
+  });
+}
+
+export async function runDesktop(node: NodeHost, version: string, key: string, pluginDir: string, bootstrap: string, signal: AbortSignal) {
+  const fs = node.getBuiltinModule("fs");
+  const path = node.getBuiltinModule("path");
+  const fixture = await fs.promises.readFile(path.join(pluginDir, "move-check.js"), "utf8");
+  const run = node.getBuiltinModule("crypto").randomUUID();
+  const resources = path.join(path.dirname(node.execPath), "resources");
+  const temp = await fs.promises.realpath(node.getBuiltinModule("os").tmpdir());
+  const root = await fs.promises.mkdtemp(path.join(temp, "sy-block-check-"));
+  try {
+    await prepare(node, root, { run, version, key, resources }, bootstrap, fixture);
+    signal.throwIfAborted();
+    const child = node.getBuiltinModule("child_process").spawn(path.join(root, "runtime/SiYuan.exe"),
+      ["--user-data-dir=" + path.join(root, "profile")], { cwd: root, windowsHide: true, stdio: "ignore" });
+    await waitForExit(child, () => {
+      try { fs.writeFileSync(path.join(root, "abort"), run); } catch { /* The independent desktop deadline still applies. */ }
+    }, signal);
+    const result = JSON.parse(await fs.promises.readFile(path.join(root, "done"), "utf8"));
+    if (result.run !== run || result.key !== key || result.ok !== true) {
+      throw Error(typeof result.reason === "string" ? result.reason.slice(0, 150) : "验证证据不足");
+    }
+  } finally {
+    await cleanup(node, root).catch(() => { throw Error("测试目录清理失败，块移动仍停用"); });
+  }
+}
