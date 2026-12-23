@@ -35,13 +35,15 @@ function fixture(frontend: "desktop" | "mobile", backend = frontend === "desktop
     }
   });
   const showMessage = vi.fn();
-  let open!: () => HTMLFormElement;
-  class Setting {
-    addItem(item: { createActionElement(): HTMLFormElement }) { open = item.createActionElement; }
+  let open!: () => HTMLElement;
+  const setting = { addItem(item: { createActionElement(): HTMLElement }) { open = item.createActionElement; } };
+  function connect() {
+    const tool = connectShorthandSettings({ name: "test", saveData, setting } as unknown as Plugin, {
+      getBackend: () => backend, getFrontend: () => frontend, fetchSyncPost: post, showMessage,
+    } as unknown as Parameters<typeof connectShorthandSettings>[1]);
+    tool?.enable(true);
+    return tool;
   }
-  const connect = () => connectShorthandSettings({ name: "test", saveData } as unknown as Plugin, {
-    getBackend: () => backend, getFrontend: () => frontend, Setting, fetchSyncPost: post, showMessage,
-  } as unknown as Parameters<typeof connectShorthandSettings>[1]);
   async function settings() {
     const form = open();
     document.body.replaceChildren(form);
@@ -64,7 +66,7 @@ afterEach(() => {
 it("publishes an explicit desktop edit, reuses the identity on retry and reloads without resending", async () => {
   const f = fixture("desktop");
   f.state.books.push({ ...book, closed: true }, { ...book, encrypted: true }, { ...book, id: "20210808180117-czj9bvb" });
-  expect(f.connect()).toBeUndefined();
+  expect(f.connect()?.apply).toBeUndefined();
   const { select, input, copy, save, status } = await f.settings();
   expect(select.options).toHaveLength(2);
   expect(select.options[1]?.text).toBe("<Work>");
@@ -110,7 +112,7 @@ it("preserves drafts for structured daily targets and never substitutes an unava
 
 it("applies only the two native fields once and honors later local edits until a new save", async () => {
   const f = fixture("mobile");
-  const apply = f.connect()!;
+  const apply = f.connect()!.apply!;
   await apply();
   expect(f.writes).toEqual([]);
   f.state.record = destination;
@@ -119,7 +121,7 @@ it("applies only the two native fields once and honors later local edits until a
   expect(f.state.receipt).toBe(destination.revision);
   expect(f.showMessage).toHaveBeenCalledWith(expect.stringContaining("&lt;Work&gt;"), 5000, "info");
   f.config.fileTree.shorthandSavePath = "/manual";
-  await f.connect()!();
+  await f.connect()!.apply!();
   expect(f.config.fileTree.shorthandSavePath).toBe("/manual");
   f.state.record = { ...destination, path: "", revision: "b".repeat(32) };
   await apply();
@@ -129,7 +131,7 @@ it("applies only the two native fields once and honors later local edits until a
 
 it("skips malformed and ineligible destinations and retries an unconfirmed kernel write", async () => {
   const f = fixture("mobile", "ios");
-  const apply = f.connect()!;
+  const apply = f.connect()!.apply!;
   f.state.record = { ...destination, path: null };
   await apply();
   f.state.record = destination;

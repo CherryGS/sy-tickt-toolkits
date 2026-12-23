@@ -6,6 +6,7 @@ export interface Controls {
   store: Store;
   key(): string;
   current(): boolean;
+  activation(): AbortSignal | undefined;
   post: Post;
   notify(text: string, error?: boolean): void;
   showSource(ids: readonly string[]): void;
@@ -48,11 +49,13 @@ export function actions(host: Controls) {
   }
 
   async function check() {
-    if (busy || !host.current()) return;
+    const activation = host.activation();
+    if (busy || !activation || !host.current()) return;
     busy = "verify";
     host.refresh();
     try {
-      await verify(host.store, host.key, host.check, host.current, () => setSource());
+      await verify(host.store, host.key, host.check,
+        () => host.current() && !activation.aborted && activation === host.activation(), () => setSource());
       report("块移动验证通过，请在块菜单中标记移动源");
     } catch (e) {
       report("块移动验证未通过。" + (e instanceof Error ? e.message : "请稍后重试"), true);
@@ -63,17 +66,22 @@ export function actions(host: Controls) {
   }
 
   function menu(ctx: Context): Action[] {
-    if (!host.current()) return [];
+    const activation = host.activation();
+    if (!activation || !host.current()) return [];
+    const active = () => host.current() && !activation.aborted && activation === host.activation();
     let original;
     try { original = identify(ctx); } catch { return []; }
     const token = pass();
     if (busy === "move") return [{ label: "正在处理块移动…", disabled: true }];
-    if (busy || !token) return [{ label: busy ? "块移动验证中…" : "块移动需验证…", click: host.settings }];
+    if (busy || !token) return [{
+      label: busy ? "块移动验证中…" : "块移动需验证…",
+      click() { if (active()) host.settings(); },
+    }];
     const previous = source;
     const n = previous?.mark.ids.length;
     const multiple = ctx.blocks.length > 1;
     const same = () => {
-      if (!host.current() || previous !== source || token !== pass()) return false;
+      if (!active() || previous !== source || token !== pass()) return false;
       try {
         const current = identify(ctx);
         return original.root === current.root && original.notebook === current.notebook &&
@@ -81,6 +89,7 @@ export function actions(host: Controls) {
       } catch { return false; }
     };
     function stale() {
+      if (!active()) return;
       if (!pass()) {
         setSource();
         report("块移动需重新验证，验证通过后请重新标记", true);
@@ -93,7 +102,9 @@ export function actions(host: Controls) {
       host.refresh();
       let submitted = false;
       const uncertain = () => report("移动结果未确认，标记已清除，请先检查原位置和目标位置", true);
-      const timer = setTimeout(() => report(kind === "capture" ? "正在核对源块…" : "正在处理块移动…"), 1000);
+      const timer = setTimeout(() => {
+        if (submitted || active()) report(kind === "capture" ? "正在核对源块…" : "正在处理块移动…");
+      }, 1000);
       try {
         await host.store.exclusive(async () => {
           if (!same()) return stale();
@@ -121,14 +132,14 @@ export function actions(host: Controls) {
             if (result !== "moved") return uncertain();
             return report("已将 " + n + " 个选中块移到目标块" + (kind === "before" ? "前" : "后"));
           }
-          if (token !== pass() || result === "unavailable") return stale();
+          if (!active() || token !== pass() || result === "unavailable") return stale();
           if (result === "target") return report("此处无法移动，已保留标记，请换个位置", true);
           setSource();
           report("源块已变化或无法核实，请重新标记", true);
         });
       } catch {
         if (submitted) uncertain();
-        else report("无法开始操作，请检查其他窗口是否正在验证或移动", true);
+        else if (active()) report("无法开始操作，请检查其他窗口是否正在验证或移动", true);
       } finally {
         clearTimeout(timer);
         busy = undefined;
@@ -154,5 +165,5 @@ export function actions(host: Controls) {
     }, { label: multiple ? "改为标记所选块" : "改为标记此块", click: () => void perform("capture") });
     return items;
   }
-  return { menu, check, state, busy: () => busy, passed: () => !!pass() };
+  return { menu, check, state, clear: () => setSource(), busy: () => busy, passed: () => !!pass() };
 }

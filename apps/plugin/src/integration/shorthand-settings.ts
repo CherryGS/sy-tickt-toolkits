@@ -1,7 +1,8 @@
 import type { Plugin } from "siyuan";
 import { applyDestination, createSettings, readDestination, selectNotebooks } from "../tools/shorthand-settings";
+import { addDetail } from "./tool-details";
 
-type Host = Pick<typeof import("siyuan"), "Setting" | "fetchSyncPost" | "getFrontend" | "getBackend" | "showMessage">;
+type Host = Pick<typeof import("siyuan"), "fetchSyncPost" | "getFrontend" | "getBackend" | "showMessage">;
 const file = "shorthand.json";
 
 export function connectShorthandSettings(plugin: Plugin, host: Host) {
@@ -9,6 +10,14 @@ export function connectShorthandSettings(plugin: Plugin, host: Host) {
   const frontend = host.getFrontend();
   const writable = () => window.siyuan.config?.readonly === false && !window.siyuan.isPublish;
   if (!writable()) return;
+  let active: AbortController | undefined;
+  let show: ((value: boolean) => void) | undefined;
+  function enable(value: boolean) {
+    if (!!active === value) return;
+    active?.abort();
+    active = value ? new AbortController() : undefined;
+    show?.(value);
+  }
 
   const store = {
     async read() {
@@ -31,7 +40,7 @@ export function connectShorthandSettings(plugin: Plugin, host: Host) {
     const key = plugin.name + ".shorthand.applied";
     // SiYuan serializes the returned lifecycle promises. The receipt lives
     // in local.json, which the workspace sync excludes on each device.
-    return () => !writable() ? undefined : applyDestination({
+    const apply = () => !active || !writable() ? undefined : applyDestination({
       ...store,
       async lastApplied() {
         const result = await post("/api/storage/getLocalStorageVal", { key }, undefined, false);
@@ -41,34 +50,34 @@ export function connectShorthandSettings(plugin: Plugin, host: Host) {
         return result.data;
       },
       async apply({ notebook, path }) {
-        if (!writable()) throw new Error("Read-only session");
+        if (!active || !writable()) throw new Error("Inactive session");
         const patch = { shorthandSaveBox: notebook, shorthandSavePath: path };
         const result = await post("/api/setting/setFiletree", patch, undefined, false);
         if (result.code !== 0 || result.data?.shorthandSaveBox !== notebook ||
             result.data.shorthandSavePath !== path) throw new Error("Unconfirmed mobile setting");
-        if (window.siyuan.config) Object.assign(window.siyuan.config.fileTree, patch);
+        if (active && window.siyuan.config) Object.assign(window.siyuan.config.fileTree, patch);
       },
       async remember(val) {
         const result = await post("/api/storage/setLocalStorageVal", { key, val }, undefined, false);
         if (result.code !== 0) throw new Error("Cannot save local receipt");
       },
       report(message, error) {
+        if (!active) return;
         // SiYuan renders messages as HTML. Notebook names are plain text.
         const text = document.createElement("span");
         text.textContent = message;
         host.showMessage(text.innerHTML, 5000, error ? "error" : "info");
       },
     });
+    return { enable, apply };
   }
 
   if (frontend !== "desktop" && frontend !== "browser-desktop") return;
-  plugin.setting = new host.Setting({ width: "620px", height: "auto" });
-  plugin.setting.addItem({
-    title: "闪念速记",
-    description: "同步后，所有启用本插件的手机都会更新闪念笔记本和路径，每次仅覆盖一次。",
-    direction: "row",
-    createActionElement: () => createSettings({
+  show = addDetail(plugin.setting, "闪念速记",
+    "同步后，所有启用本工具的手机都会更新闪念笔记本和路径，每次仅覆盖一次。",
+    () => createSettings({
       ...store,
+      session: () => active?.signal,
       async dailyPath(notebook) {
         const result = await post("/api/notebook/getNotebookConf", { notebook }, undefined, false);
         if (result.code !== 0 || result.data?.box !== notebook) throw new Error("Notebook unavailable");
@@ -78,8 +87,9 @@ export function connectShorthandSettings(plugin: Plugin, host: Host) {
         }
       },
       async save(destination) {
+        if (!active || !writable()) throw new Error("Inactive session");
         if ((await plugin.saveData(file, destination))?.code !== 0) throw new Error("Unconfirmed save");
       },
-    }),
-  });
+    }));
+  return { enable };
 }

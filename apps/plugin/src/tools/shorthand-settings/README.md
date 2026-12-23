@@ -4,10 +4,11 @@
 · [Host observations](../../../../../project-doc/design/webui/shorthand-settings/probes/host.md)
 · [Maintenance index](../../../TOOLS.md)
 
-The [plugin lifecycle](../../index.ts) calls the [adapter](../../integration/shorthand-settings.ts)
-through the host Setting API on desktop and checks for delivery on native
-mobile layout readiness and plugin data changes. The host closes the
-settings dialog on unload. The tool has no dependencies on other tools.
+The [workspace switch](../../integration/tool-switches.ts) gates the
+[adapter](../../integration/shorthand-settings.ts) in desktop settings and
+on native mobile layout readiness and plugin data changes. Disabling it
+preserves the open draft and the mobile receipt. Reactivation checks the
+latest delivered revision. See the [delivery tests](../../integration/tool-switches.test.ts).
 
 - [Form](settings.ts) creates a fresh draft on each open. The daily path
   shortcut copies text only. Structured targets need manual entry.

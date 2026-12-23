@@ -13,12 +13,21 @@ note for its design, code, data and checks.
 | Mobile, shorthand, quick capture, daily note, settings, sync, 闪念速记, 日记路径, 插件设置 | Set the mobile shorthand destination on desktop | [shorthand-settings](src/tools/shorthand-settings/README.md) |
 | Gutter, move, drag, references, compatibility, 块移动, 标记为移动源, 取消标记 | Verify the Windows desktop and move marked blocks before or after a target | [marked-block-move](src/tools/marked-block-move/README.md) |
 
-[Plugin lifecycle](src/index.ts) → host adapters in `src/integration/` →
-public entries in `src/tools/<id>/`. The index and notes are for lookup only.
+[Plugin lifecycle](src/index.ts) → [workspace switches](src/integration/tool-switches.ts)
+→ host adapters in `src/integration/` → public entries in `src/tools/<id>/`.
+The index and notes are for lookup only.
+
+For settings, activation, sync, 工具开关 or 工作空间同步, see the
+[switch contract](../../project-doc/design/webui/tool-switches/summary.md)
+and [integration tests](src/integration/tool-switches.test.ts). The integration
+maps tool IDs to booleans in `tool-switches.json` in workspace plugin data.
+It owns the desktop Setting, fresh reads, save ordering and adapter lifetimes.
+[Detail rows](src/integration/tool-details.ts) preserve drafts until the dialog closes.
 
 - **Change** the owner and refresh its note and lookup terms. For a shared
   dependency trace its other consumers before changing it.
-- **Add** a tool with its adapter, lifecycle wiring, tests, note and row here.
+- **Add** a tool with its adapter, switch and lifecycle wiring, tests, note
+  and row here. Account for existing preferences when changing the ID set.
 - **Remove** those connections and files together. Keep other consumers'
   dependencies, user data and past results intact.
 

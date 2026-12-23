@@ -4,7 +4,8 @@
 · [Host evidence and live checks](../../../../../project-doc/design/webui/coded-tag-display/probes/panel.md)
 · [Maintenance index](../../../TOOLS.md)
 
-[Plugin layout readiness](../../index.ts) connects the desktop or mobile tag
+The [workspace switch](../../integration/tool-switches.ts) waits for layout
+readiness before connecting the desktop or mobile tag
 dock through [the adapter](../../integration/coded-tag-display.ts) and
 [public entry](index.ts). [Classification](classify.ts) projects the complete
 ordered tag array before filtering. [Panel folds](folds.ts) separates coded

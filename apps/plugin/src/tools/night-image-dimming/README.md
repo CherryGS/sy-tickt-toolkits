@@ -4,7 +4,7 @@ Read the [behavior contract](../../../../../project-doc/design/webui/night-image
 for the **降低亮度** and **恢复反色** actions, default inversion, and recovery
 after an uncertain save.
 
-- [Plugin lifecycle](../../index.ts) connects the [SiYuan adapter](../../integration/night-image-dimming.ts)
+- The [workspace switch](../../integration/tool-switches.ts) connects the [SiYuan adapter](../../integration/night-image-dimming.ts)
   to the [public entry](index.ts). The adapter owns `open-menu-image`, DOM
   observation, storage calls, timeouts, notifications and teardown. The
   lifecycle override keeps another window's writes from restarting the plugin.

@@ -2,6 +2,38 @@
 
 A personal SiYuan plugin for small, repetitive tasks.
 
+## Tool switches
+
+Open **TickT Toolkits** in the desktop plugin settings. All six switches
+start on. Each change saves immediately for the current workspace. The
+AVIF switch controls both paste compression and image menu conversion.
+Other devices running this version follow once SiYuan syncs plugin data.
+
+Turning a tool off keeps its saved preferences and previous changes.
+For example, disabling shorthand stops phones from applying new destinations
+and leaves their current paths in place. Turning it back on resumes normal
+delivery. A change already submitted to SiYuan can still finish.
+
+## Move marked blocks
+
+On Windows desktop, open **块移动** in the plugin settings and choose
+**验证块移动**. The check uses temporary test notes. You can close settings
+and return to see progress. Each desktop needs its own successful check
+after a version change.
+
+Select blocks and choose **插件 → 标记为移动源** from the block menu.
+An amber bar and tint identify each selected source in the editor.
+These marks leave the note unchanged. A folded heading carries its hidden
+section and a list item carries its children. In the same window, open a
+target block's menu and choose **移动到此块前** or **移动到此块后**.
+The move starts immediately. Use SiYuan's undo to reverse it.
+
+Choose **取消标记** to clear the selection. If a target is refused,
+choose another. If the source changed, mark it again. If the result is
+uncertain, check both locations before retrying. Switching block moves
+off clears the mark and stops a running check. A completed pass remains
+valid for its matching environment.
+
 ## Mobile shorthand settings
 
 On desktop, open **TickT Toolkits → 闪念速记** in the plugin settings.

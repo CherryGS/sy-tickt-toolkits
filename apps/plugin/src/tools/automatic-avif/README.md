@@ -5,7 +5,8 @@ and [actions and feedback](../../../../../project-doc/design/webui/avif-actions/
 Paste selects supplied files before upload. The explicit command can add
 an asset and change references across notebooks. It retains the original.
 
-- [Plugin lifecycle](../../index.ts) connects the [SiYuan adapter](../../integration/automatic-avif.ts)
+- One [workspace switch](../../integration/tool-switches.ts) connects both
+  triggers through the [SiYuan adapter](../../integration/automatic-avif.ts)
   to the [public entry](index.ts). The adapter owns `before-upload-assets`,
   `open-menu-image`, editor checks, worker lifetimes, kernel calls, native
   notifications and teardown. Recheck the [upload coordinator](../../../../../project-doc/design/standard/automatic-avif/probes/host.md)

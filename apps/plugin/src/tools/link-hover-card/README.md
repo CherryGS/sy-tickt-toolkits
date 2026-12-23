@@ -4,7 +4,7 @@ This tool shows the note's own link details alongside verified public
 Bilibili or GitHub information. Start with the [reading interaction](../../../../../project-doc/design/webui/link-hover-card/summary.md)
 and [site rules](../../../../../project-doc/design/standard/link-preview-data/summary.md).
 
-- [Plugin lifecycle](../../index.ts) → [SiYuan adapter](../../integration/link-hover-card.ts)
+- [Workspace switch](../../integration/tool-switches.ts) → [SiYuan adapter](../../integration/link-hover-card.ts)
   → [public entry](index.ts). SiYuan 3.9.0 uses inline marks in the editable
   and disabled WYSIWYG tree and anchors in rendered preview. Recheck the
   selectors, native address span in `before-show-tooltip` and temporary

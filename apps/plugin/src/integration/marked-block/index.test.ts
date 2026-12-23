@@ -30,11 +30,18 @@ function setup() {
   const system = { workspaceDir: "C:/Test", kernelVersion: "3.9.0" };
   const config = { readonly: false, system };
   vi.stubGlobal("siyuan", { config, isPublish: false });
-  return { items, config, plugin, connect: () =>
+  async function open() {
+    const row = items[0]!.createActionElement();
+    document.body.replaceChildren(row);
+    await Promise.resolve();
+    return row;
+  }
+  return { items, config, plugin, open, connect: () =>
     connectBlockMove(plugin as unknown as SiYuan.Plugin, sy as unknown as typeof SiYuan) };
 }
 
 afterEach(() => {
+  document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -61,10 +68,10 @@ it.runIf(process.platform === "win32")("keeps a single check across settings reo
   const f = setup();
   vi.stubGlobal("process", { ...process, versions: { ...process.versions, electron: "44" } });
   const original = f.plugin.setting;
-  const disconnect = f.connect()!;
+  const moves = f.connect()!;
+  moves.enable(true);
   expect(f.plugin.setting).toBe(original);
-  const open = () => f.items[0]!.createActionElement().querySelector("button")!;
-  const first = open();
+  const first = (await f.open()).querySelector("button")!;
   expect(first.textContent).toBe("验证块移动");
   expect(runDesktop).not.toHaveBeenCalled();
   let finish!: () => void;
@@ -72,7 +79,7 @@ it.runIf(process.platform === "win32")("keeps a single check across settings reo
   first.click();
   const progress = vi.mocked(runDesktop).mock.calls[0]![6];
   progress("Open");
-  const reopened = open();
+  const reopened = (await f.open()).querySelector("button")!;
   const bar = reopened.parentElement!.querySelector("progress")!;
   expect(bar.hidden).toBe(false);
   expect(bar.max).toBe(9);
@@ -86,7 +93,7 @@ it.runIf(process.platform === "win32")("keeps a single check across settings reo
   expect(reopened.disabled).toBe(true);
   reopened.click();
   expect(runDesktop).toHaveBeenCalledOnce();
-  disconnect();
+  moves.close();
   expect(f.plugin.eventBus.off).toHaveBeenCalledOnce();
   expect(vi.mocked(runDesktop).mock.calls[0]![5].aborted).toBe(true);
   finish();
@@ -97,8 +104,9 @@ it.runIf(process.platform === "win32")("keeps a single check across settings reo
 it.runIf(process.platform === "win32")("hides progress on failure and starts a retry from the first stage", async () => {
   const f = setup();
   vi.stubGlobal("process", { ...process, versions: { ...process.versions, electron: "44" } });
-  const disconnect = f.connect()!;
-  const row = f.items[0]!.createActionElement();
+  const moves = f.connect()!;
+  moves.enable(true);
+  const row = await f.open();
   const bar = row.querySelector("progress")!;
   const button = row.querySelector("button")!;
   expect(bar.hidden).toBe(true);
@@ -115,5 +123,28 @@ it.runIf(process.platform === "win32")("hides progress on failure and starts a r
   expect(bar.value).toBe(0);
   await vi.waitFor(() => expect(row.textContent).toContain("验证通过"));
   expect(bar.hidden).toBe(true);
-  disconnect();
+  moves.close();
+});
+
+it.runIf(process.platform === "win32")("cancels a verification even across immediate reactivation", async () => {
+  const f = setup();
+  vi.stubGlobal("process", { ...process, versions: { ...process.versions, electron: "44" } });
+  const moves = f.connect()!;
+  const row = await f.open();
+  expect(row.childElementCount).toBe(0);
+  moves.enable(true);
+  const button = row.querySelector("button")!;
+  let finish!: () => void;
+  vi.mocked(runDesktop).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  button.click();
+  moves.enable(false);
+  expect(vi.mocked(runDesktop).mock.calls[0]![5].aborted).toBe(true);
+  expect(button.disabled).toBe(true);
+  expect(f.plugin.eventBus.off).toHaveBeenCalledOnce();
+  moves.enable(true);
+  finish();
+  await vi.waitFor(() => expect(row.textContent).toContain("验证失败"));
+  expect(button.disabled).toBe(false);
+  expect(runDesktop).toHaveBeenCalledOnce();
+  moves.close();
 });

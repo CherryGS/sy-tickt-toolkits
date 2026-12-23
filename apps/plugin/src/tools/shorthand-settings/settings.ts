@@ -1,6 +1,7 @@
 import { normalize, type Destination, type Store } from "./destination";
 
 interface Desktop extends Store {
+  session(): AbortSignal | undefined;
   dailyPath(notebook: string): Promise<string | undefined>;
   save(destination: Destination): Promise<void>;
 }
@@ -88,7 +89,8 @@ export function createSettings(host: Desktop) {
   };
   form.onsubmit = async event => {
     event.preventDefault();
-    if (save.disabled) return;
+    const session = host.session();
+    if (save.disabled || !session) return;
     busy = true;
     refresh();
     status.value = "正在保存…";
@@ -103,6 +105,7 @@ export function createSettings(host: Desktop) {
         status.value = "笔记本已不可用，请重新打开设置选择。";
         return;
       }
+      session.throwIfAborted();
       await host.save(pending);
       saved = pending;
       pending = undefined;

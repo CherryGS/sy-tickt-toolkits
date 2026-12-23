@@ -11,7 +11,11 @@ and ambiguous selections are excluded.
   to the existing plugin settings and binds the native block menu and toasts.
   A temporary screen stylesheet highlights selected IDs in editor tabs
   without adding attributes to serialized block HTML.
-  The shorthand form remains independently owned.
+  Turning off the [workspace switch](../../integration/tool-switches.ts)
+  clears the mark, retires old menus and interrupts verification. Keep
+  the session alive for submitted move checks and notifications.
+  See [adapter tests](../../integration/marked-block/index.test.ts)
+  and [action tests](actions.test.ts).
 - [actions.ts](actions.ts) owns the window-local mark, menu states and
   submission boundary. Never retry an unconfirmed native drop.
 - [engine.ts](engine.ts) combines [saved and live checks](evidence.ts)

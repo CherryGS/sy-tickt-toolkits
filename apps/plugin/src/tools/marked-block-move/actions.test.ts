@@ -32,8 +32,15 @@ function setup() {
   const settings = vi.fn();
   const check = vi.fn(async (_key: string) => {});
   const showSource = vi.fn();
-  const tool = actions({ store, key: () => "current", current: () => true, notify, showSource,
+  let active: AbortController | undefined = new AbortController();
+  const current = vi.fn(() => true);
+  const tool = actions({ store, key: () => "current", current, activation: () => active?.signal, notify, showSource,
     post: vi.fn(), refresh: vi.fn(), settings, check });
+  function enable(on: boolean) {
+    active?.abort();
+    active = on ? new AbortController() : undefined;
+    if (!on) tool.clear();
+  }
   const menu = (count = 1) => tool.menu({ protyle, blocks: blocks.slice(0, count) });
   vi.mocked(capture).mockImplementation(async ctx => ({
     ids: ctx.blocks.map(b => b.dataset.nodeId!), folded: true, nested: false,
@@ -42,7 +49,7 @@ function setup() {
     menu(count)[index]!.click!();
     await vi.waitFor(() => expect(tool.busy()).toBeUndefined());
   }
-  return { tool, menu, click, store, notify, settings, check, blocks, showSource };
+  return { tool, menu, click, store, notify, settings, check, blocks, showSource, enable, current };
 }
 
 it("opens settings without starting a check and rejects overlapping checks", async () => {
@@ -111,4 +118,52 @@ it("consumes uncertain submissions once and blocks a late action after another w
   expect(f.showSource).toHaveBeenLastCalledWith([]);
   expect(place).toHaveBeenCalledOnce();
   expect(f.menu()[0]?.label).toBe("块移动需验证…");
+});
+
+it("retires settings shortcuts, marks, old menus and in-flight captures without losing a pass", async () => {
+  const f = setup();
+  const old = f.menu();
+  await f.click();
+  const marked = f.menu();
+  f.enable(false);
+  expect(f.showSource).toHaveBeenLastCalledWith([]);
+  expect(f.menu()).toEqual([]);
+  await f.tool.check();
+  expect(f.check).not.toHaveBeenCalled();
+  f.enable(true);
+  old[0]!.click!();
+  marked[0]!.click!();
+  expect(capture).toHaveBeenCalledOnce();
+  expect(place).not.toHaveBeenCalled();
+  const pending = f.click();
+  f.enable(false);
+  f.enable(true);
+  await pending;
+  expect(f.menu().map(item => item.label)).toEqual(["标记为移动源"]);
+  f.store.write({ key: "other", attempt: "second", status: "passed" });
+  const shortcut = f.menu()[0]!;
+  f.enable(false);
+  f.enable(true);
+  shortcut.click!();
+  expect(f.settings).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["moved", true, "已将 1 个选中块移到目标块前"],
+  ["uncertain", true, "检查原位置和目标位置"],
+  ["moved", false, ""],
+] as const)("reports a submitted %s after disable only to the original session (%s)", async (result, live, text) => {
+  const f = setup();
+  await f.click();
+  f.notify.mockClear();
+  vi.mocked(place).mockImplementationOnce(async (_mark, _ctx, _side, _post, submit) => {
+    expect(submit()).toBe(true);
+    f.enable(false);
+    f.current.mockReturnValue(live);
+    if (result === "uncertain") throw Error();
+    return result;
+  });
+  await f.click();
+  if (live) expect(f.notify.mock.calls[0]?.[0]).toContain(text);
+  else expect(f.notify).not.toHaveBeenCalled();
 });
