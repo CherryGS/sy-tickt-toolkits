@@ -2,12 +2,14 @@
 
 A personal SiYuan plugin for small, repetitive tasks.
 
-## Tool switches
+## Toolkit settings
 
-Open **TickT Toolkits** in the desktop plugin settings. All six switches
-start on. Each change saves immediately for the current workspace. The
-AVIF switch controls both paste compression and image menu conversion.
+Open **TickT Toolkits** in the desktop plugin settings. Choose a tool in
+**通用** or use the search field. Each tool has a switch beside its title.
+All six start on. Switches and ordinary preferences save automatically.
 Other devices running this version follow once SiYuan syncs plugin data.
+Resetting a page preserves its switch, individual image choices and local
+verification. Shorthand has an explicit save and a draft-only reset.
 
 Turning a tool off keeps its saved preferences and previous changes.
 For example, disabling shorthand stops phones from applying new destinations
@@ -22,11 +24,15 @@ and return to see progress. Each desktop needs its own successful check
 after a version change.
 
 Select blocks and choose **插件 → 标记为移动源** from the block menu.
-An amber bar and tint identify each selected source in the editor.
+By default, an amber bar and tint identify each selected source. You can
+change the color and fill opacity or hide the highlight while keeping the selection.
 These marks leave the note unchanged. A folded heading carries its hidden
 section and a list item carries its children. In the same window, open a
 target block's menu and choose **移动到此块前** or **移动到此块后**.
-The move starts immediately. Use SiYuan's undo to reverse it.
+Moves start immediately by default. You can require confirmation for
+cross-document moves or for every move. Cancel to keep the selection.
+You can mute success messages. Warnings still appear. Use SiYuan's undo
+to reverse a completed move.
 
 Choose **取消标记** to clear the selection. If a target is refused,
 choose another. If the source changed, mark it again. If the result is
@@ -39,6 +45,8 @@ valid for its matching environment.
 On desktop, open **TickT Toolkits → 闪念速记** in the plugin settings.
 Select an open, unencrypted notebook. Enter a path or choose **填入日记路径**
 to copy its current plain daily note path template. Choose **保存设置**.
+The preview uses today's date for simple date templates. **还原草稿**
+returns to the last saved destination without publishing a change.
 Leaving the path blank tells SiYuan to create one document per capture.
 
 Enable this plugin on each phone and sync workspace plugin data. The
@@ -54,11 +62,16 @@ template is not applied. Existing notes stay unchanged.
 
 ## Night image filters
 
-In dark mode, local images in notes and the enlarged viewer appear inverted.
-Open the image menu in the note and choose **降低亮度** under Plugins to
-show that image in its original colors at 70% brightness. Choose **恢复反色**
-to switch back. The choice is saved per asset address in workspace plugin
-data. Reopen other windows to pick up changes.
+In dark mode, local images in notes and the enlarged viewer appear inverted
+by default. In **夜间图片滤镜**, choose inversion or dimming, adjust brightness
+(70% initially), or turn filters off for the enlarged viewer. The sample
+image only changes the preview.
+
+In a note's image menu choose **夜间图片滤镜** under Plugins. Choose
+**跟随默认**, **反色** or **降低亮度** for that asset address. Existing dimmed
+images stay dimmed. This version updates the existing record directly.
+Older versions interpret explicit inversion as dimming. Reopen other
+windows to pick up per-image changes.
 
 Light mode, printing and exports use the original appearance. The filter
 leaves notes and image files unchanged. If saving fails, reopen the image
@@ -66,9 +79,14 @@ menu to check the saved choice, then reopen it to see the available action.
 
 ## AVIF image compression
 
+Under **图片转换**, paste and manual conversion have separate controls.
+Both use the selected quality (initially 50). Set a minimum saving and
+an optional small-file cutoff for paste only. Choose detailed, compact or
+exceptions-only messages. Partial results and errors are still reported.
+
 For static PNG, JPEG and WebP files pasted into the editor, the plugin
 tries local AVIF compression. It passes the AVIF to SiYuan only when it
-saves at least 10% and keeps the displayed dimensions, orientation and
+reduces size by the required amount (10% by default) and keeps the displayed dimensions, orientation and
 transparency. Small text and fine lines may lose detail. Metadata may
 be removed. **Only the selected version is uploaded.** Keep a separate
 copy if you need the original clipboard image.
@@ -97,7 +115,8 @@ before retrying. SiYuan's unused asset cleanup can remove unreferenced files.
 
 ## Tags panel
 
-On desktop and mobile, each click on **Expand** or **Collapse** in the
+In **编码标签**, grouping and one-level toolbar actions can be turned off
+independently. Both start on. On desktop and mobile, each click on **Expand** or **Collapse** in the
 toolbar moves each branch one level in every sort order, including manual.
 Expand reveals the immediate children of each visible folded tag. Collapse
 closes the deepest open branches under each tag. If a deeper branch is
@@ -120,6 +139,10 @@ panel is incompatible, SiYuan continues to show its ordinary tree.
 
 ## Link previews
 
+In **链接预览**, control Bilibili and GitHub separately. You can require
+Ctrl or Alt while hovering, change open and close delays, hide video
+covers or set the shared cache lifetime to zero to disable reuse.
+
 Pause the mouse over a direct Bilibili video link or GitHub repository
 home page in a note, including read-only and preview modes. Move onto
 the card to scroll, or press Escape to dismiss it. Open the original
@@ -128,5 +151,5 @@ link as usual. Short links and deeper repository pages are skipped.
 After the pause, SiYuan requests public details anonymously using just
 the video ID or repository name. Video covers come from Bilibili's
 image service. Each window reuses successful results for ten minutes
-in memory. If details are unavailable, leave and hover again later.
+in memory by default. If details are unavailable, leave and hover again later.
 Service limits may delay retries.

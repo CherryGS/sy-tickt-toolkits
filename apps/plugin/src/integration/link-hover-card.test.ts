@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Plugin } from "siyuan";
+import type { HoverOptions } from "../tools/link-hover-card";
 import { connectLinkHoverCard } from "./link-hover-card";
 
 const eventBus = { on: vi.fn(), off: vi.fn() };
@@ -19,7 +20,16 @@ function response(url = repo, json: unknown = data) {
     status: 200, headers: {}, contentType: "application/json" } };
 }
 
-let close: () => void;
+let close: ReturnType<typeof connectLinkHoverCard>;
+const plugin = { eventBus } as unknown as Plugin;
+function configure(changes: Partial<HoverOptions>) {
+  close();
+  const options: HoverOptions = {
+    bili: true, git: true, trigger: "hover", delay: 100, leave: 0, cover: true, ttl: 10, ...changes,
+  };
+  close = connectLinkHoverCard(plugin, post, () => options);
+  return options;
+}
 const find = (selector: string) => document.querySelector(selector)!;
 const card = () => document.querySelector(".tickt-link-hover-card");
 const tick = (ms = 350) => vi.advanceTimersByTimeAsync(ms);
@@ -37,7 +47,7 @@ beforeEach(() => {
     '<div class="protyle-preview"><div class="b3-typography">' +
     '<a title="other" href="https://github.com/a/b"><i>preview</i></a></div></div>';
   post.mockReset().mockResolvedValue(response());
-  close = connectLinkHoverCard({ eventBus } as unknown as Plugin, post);
+  close = connectLinkHoverCard(plugin, post);
 });
 afterEach(() => {
   close();
@@ -82,6 +92,105 @@ it("suppresses just the active native link hint and preserves text selection and
   expect(mouse(find("a"), "click")).toBe(true);
   expect(find("a").getAttribute("title")).toBe("other");
   expect(card()).toBeNull();
+});
+
+it.each([
+  ["ctrl", "Control", { ctrlKey: true }],
+  ["alt", "Alt", { altKey: true }],
+] as const)("requires %s through dwell only and honors the configured exit delay", async (trigger, key, init) => {
+  configure({ trigger, delay: 1200, leave: 1000 });
+  const link = find("a");
+  const enter = () => link.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, ...init }));
+  const release = () => document.dispatchEvent(new KeyboardEvent("keyup", { key }));
+  mouse(link);
+  expect(link.getAttribute("title")).toBe("other");
+  await tick(1200);
+  enter();
+  expect(link.hasAttribute("title")).toBe(false);
+  await tick(1199);
+  release();
+  await tick(1);
+  expect(link.getAttribute("title")).toBe("other");
+  expect(post).not.toHaveBeenCalled();
+  enter();
+  await tick(1200);
+  release();
+  mouse(link, "mouseout");
+  await tick(999);
+  expect(card()?.textContent).toContain("A/B");
+  await tick(1);
+  expect(card()).toBeNull();
+});
+
+it("skips disabled sites and covers, closes immediately and uses each changed preference", async () => {
+  const options = configure({ git: false, cover: false });
+  mouse(find("i"));
+  expect(find("a").getAttribute("title")).toBe("other");
+  await tick();
+  expect(post).not.toHaveBeenCalled();
+  post.mockResolvedValueOnce(response(video, movie));
+  mouse(find("#b"));
+  await tick(100);
+  expect(card()?.textContent).toContain("作品");
+  expect(post).toHaveBeenCalledTimes(1);
+  mouse(find("#b"), "mouseout");
+  expect(card()).toBeNull();
+  options.bili = false;
+  options.git = true;
+  close.refresh();
+  mouse(find("#b"));
+  await tick();
+  expect(card()).toBeNull();
+  mouse(find("#a"));
+  await tick(100);
+  expect(card()?.textContent).toContain("A/B");
+  expect(post).toHaveBeenCalledTimes(2);
+});
+
+it("retires pending dwell, requests and titles on changes without clearing service waits", async () => {
+  const options = configure({});
+  mouse(find("i"));
+  options.delay = 150;
+  close.refresh();
+  await tick();
+  expect(post).not.toHaveBeenCalled();
+  expect(find("a").getAttribute("title")).toBe("other");
+  let deliver!: (value: unknown) => void;
+  post.mockImplementationOnce(() => new Promise(done => { deliver = done; }));
+  mouse(find("i"));
+  await tick(150);
+  close.refresh();
+  expect(card()?.textContent).toContain("正在加载");
+  options.cover = false;
+  close.refresh();
+  expect(post.mock.calls[0]![4].aborted).toBe(true);
+  deliver(response());
+  await tick();
+  expect(card()).toBeNull();
+  post.mockResolvedValueOnce({ code: 0, data: { ...response().data, status: 429, headers: { "Retry-After": ["5"] } } });
+  mouse(find("#a"));
+  await tick(150);
+  expect(card()?.textContent).toContain("暂时无法预览");
+  options.ttl = 0;
+  close.refresh();
+  mouse(find("#a"));
+  await tick(150);
+  expect(card()?.textContent).toContain("暂时无法预览");
+  expect(post).toHaveBeenCalledTimes(2);
+  escape();
+  await tick(5000);
+  for (let i = 0; i < 2; i++) {
+    mouse(find("#a"));
+    await tick(150);
+    expect(card()?.textContent).toContain("A/B");
+    escape();
+  }
+  expect(post).toHaveBeenCalledTimes(4);
+  close();
+  close.refresh();
+  mouse(find("#a"));
+  await tick();
+  expect(post).toHaveBeenCalledTimes(4);
 });
 
 it("ignores transient passes, Escape, images, database cells, normal text and unsupported links", async () => {

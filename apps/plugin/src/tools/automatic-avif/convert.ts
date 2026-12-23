@@ -1,5 +1,5 @@
 import { isStillAvif, sourceFormat } from "./formats";
-import { candidateFile, type Conversion, type Outcome } from "./selection";
+import { candidateFile, defaults, type Conversion, type Outcome } from "./selection";
 
 async function displayedPixels(file: File) {
   // Keep the embedded profile through decode. Drawing into sRGB applies
@@ -27,13 +27,13 @@ function matchesDisplay(source: ImageData, result: ImageData) {
   return true;
 }
 
-export async function convert(job: Conversion, encode: (image: ImageData) => Promise<Uint8Array | null>): Promise<Outcome> {
+export async function convert(job: Conversion, encode: (image: ImageData, quality: number) => Promise<Uint8Array | null>): Promise<Outcome> {
   // Until we can read the format, a failed file in a mixed paste counts
   // only when its name or MIME type identifies it as an image.
   const format = await sourceFormat(job.file).catch(() => "unavailable" as const);
   if (format !== "supported") return format;
   const source = await displayedPixels(job.file);
-  const bytes = await encode(source);
+  const bytes = await encode(source, job.quality ?? defaults.q);
   if (!bytes || !isStillAvif(bytes)) return "failed";
   const candidate = candidateFile(bytes, job);
   if (!candidate) return "insufficient";

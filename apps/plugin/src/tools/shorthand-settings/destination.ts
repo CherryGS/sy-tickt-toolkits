@@ -9,6 +9,7 @@ export interface Destination {
   notebook: string;
   path: string;
   revision: string;
+  savedAt?: number;
 }
 
 // SiYuan 3.9.0 kernel/model/mount.go userGuideIDs. The notebook list
@@ -34,10 +35,12 @@ export function readDestination(value: unknown): Destination {
   const data = value as Partial<Destination> | null;
   if (!data || typeof data.notebook !== "string" || !id.test(data.notebook) ||
       typeof data.path !== "string" || /[\r\n]/.test(data.path) || normalize(data.path) !== data.path ||
+      (data.savedAt !== undefined && (!Number.isSafeInteger(data.savedAt) || data.savedAt < 0 || data.savedAt > 8.64e15)) ||
       typeof data.revision !== "string" || !/^[0-9a-f]{32}$/.test(data.revision)) {
     throw new Error("Invalid shorthand settings");
   }
-  return { notebook: data.notebook, path: data.path, revision: data.revision };
+  const { notebook, path, revision, savedAt } = data;
+  return savedAt === undefined ? { notebook, path, revision } : { notebook, path, revision, savedAt };
 }
 
 export interface Store {

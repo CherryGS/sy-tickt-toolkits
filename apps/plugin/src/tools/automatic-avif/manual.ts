@@ -1,6 +1,6 @@
 import type { AssetReferencesData, AssetUploadData } from "siyuan";
 import { savings, type Notice } from "./results";
-import type { Outcome } from "./selection";
+import { defaults, type AvifOptions, type Outcome } from "./selection";
 
 export const manualDuration = 30_000;
 
@@ -74,14 +74,14 @@ const uncertain = "无法确认引用替换结果，可能已部分替换。请�
 export class ManualConversions {
   private readonly running = new Set<string>();
 
-  start(target: Target, operations: Operations) {
+  start(target: Target, operations: Operations, notice = defaults.notice) {
     if (this.running.has(target.path)) return;
     this.running.add(target.path);
-    return replace(target, operations).finally(() => this.running.delete(target.path));
+    return replace(target, operations, notice).finally(() => this.running.delete(target.path));
   }
 }
 
-async function replace(target: Target, operations: Operations): Promise<Notice> {
+async function replace(target: Target, operations: Operations, notice: AvifOptions["notice"]): Promise<Notice | undefined> {
   let failure = "读取或转换图片失败，未替换引用";
   try {
     if (!target.current()) return { text: stale, error: true };
@@ -108,6 +108,10 @@ async function replace(target: Target, operations: Operations): Promise<Notice> 
     const data = await operations.relink(path, false);
     const updated = references(data, target, path, false);
     if (!updated) return { text: failure, error: true };
+    if (!data.skippedNotebooks?.length && !data.unavailableAttributeViews?.length) {
+      if (notice === "errors") return;
+      if (notice === "compact") return { text: "AVIF 图片：已替换 " + updated + " 处引用，保留原图" };
+    }
     let text = "AVIF 图片：" + savings(file.size, candidate.size) + "，已替换 " + updated + " 处引用，保留原图";
     if (data.skippedNotebooks?.length) text += "。已跳过 " + data.skippedNotebooks.length + " 个笔记本";
     if (data.unavailableAttributeViews?.length) text += "。" + data.unavailableAttributeViews.length + " 个数据库不可用";

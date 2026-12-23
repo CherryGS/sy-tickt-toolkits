@@ -7,6 +7,20 @@ export type Link = Anchor & {
   suppressHint: () => () => void;
 };
 
+export type HoverOptions = {
+  bili: boolean;
+  git: boolean;
+  trigger: "hover" | "ctrl" | "alt";
+  delay: number;
+  leave: number;
+  cover: boolean;
+  ttl: number;
+};
+
+const defaults: HoverOptions = {
+  bili: true, git: true, trigger: "hover", delay: 350, leave: 220, cover: true, ttl: 10,
+};
+
 type Attempt = {
   link: Link;
   restore: () => void;
@@ -19,9 +33,19 @@ type Attempt = {
 export class Hover {
   private current: Attempt | undefined;
   private lookup: Lookup;
+  private options: HoverOptions;
 
-  constructor(request: Request) {
-    this.lookup = new Lookup(request);
+  constructor(request: Request, options = defaults) {
+    this.options = { ...options };
+    this.lookup = new Lookup(request, options.ttl);
+  }
+
+  refresh(options = defaults) {
+    const keys = Object.keys(defaults) as (keyof HoverOptions)[];
+    if (keys.every(key => options[key] === this.options[key])) return;
+    this.dismiss();
+    this.options = { ...options };
+    this.lookup.setLifetime(options.ttl);
   }
 
   active(element: Element) {
@@ -36,15 +60,23 @@ export class Hover {
     return this.inCard(node) || (node instanceof Node && this.current?.link.element.contains(node));
   }
 
-  enter(element: Element, link?: Link) {
+  release(key: string) {
+    const { trigger } = this.options;
+    if (!this.current?.card && ((trigger === "ctrl" && key === "Control") ||
+        (trigger === "alt" && key === "Alt"))) this.dismiss();
+  }
+
+  enter(element: Element, link?: Link, event?: Pick<MouseEvent, "ctrlKey" | "altKey">) {
     if (this.inside(element)) {
       clearTimeout(this.current?.leave);
       return;
     }
     if (!link) return;
     this.dismiss();
+    const { trigger, bili, git, delay, cover } = this.options;
+    if ((trigger === "ctrl" && !event?.ctrlKey) || (trigger === "alt" && !event?.altKey)) return;
     const target = recognize(link.address);
-    if (!target) return;
+    if (!target || (target.site === "github" ? !git : !bili)) return;
     const attempt: Attempt = { link, restore: link.suppressHint(), controller: new AbortController() };
     this.current = attempt;
     const signal = attempt.controller.signal;
@@ -54,16 +86,16 @@ export class Hover {
       const entry = this.lookup.cached(target) ?? await this.lookup.load(target, signal);
       if (signal.aborted) return;
       card.render(entry?.facts);
-      if (!entry) return;
+      if (!entry || !cover) return;
       const image = await this.lookup.cover(entry, signal);
       if (image && !signal.aborted) card.showCover(image);
-    }, 350);
+    }, delay);
   }
 
   leave() {
     clearTimeout(this.current?.leave);
-    if (!this.current?.card) this.dismiss();
-    else this.current.leave = window.setTimeout(this.dismiss, 220);
+    if (!this.current?.card || !this.options.leave) this.dismiss();
+    else this.current.leave = window.setTimeout(this.dismiss, this.options.leave);
   }
 
   dismiss = () => {

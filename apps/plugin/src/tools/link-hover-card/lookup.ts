@@ -24,20 +24,31 @@ function deadline(service: Service, { status, headers, body }: Reply, now: numbe
   return github && (limited || exhausted) ? now + 60_000 : 0;
 }
 
-const reuse = 600_000;
-type Entry = { expires: number; timer: ReturnType<typeof setTimeout>; facts: Facts; image?: string };
+type Entry = { facts: Facts; image?: string };
+type Cached = Entry & { expires: number; timer: ReturnType<typeof setTimeout> };
 
 export class Lookup {
-  private cache = new Map<string, Entry>();
+  private cache = new Map<string, Cached>();
   private waits = new Map<Service, number>();
   private closed = false;
 
-  constructor(private request: Request) {}
+  constructor(private request: Request, private ttl = 10) {}
+
+  private clearCache() {
+    for (const entry of this.cache.values()) clearTimeout(entry.timer);
+    this.cache.clear();
+  }
+
+  setLifetime(minutes: number) {
+    if (minutes === this.ttl) return;
+    this.ttl = minutes;
+    // A new cache policy cannot waive a service's existing retry deadline.
+    this.clearCache();
+  }
 
   close() {
     this.closed = true;
-    for (const entry of this.cache.values()) clearTimeout(entry.timer);
-    this.cache.clear();
+    this.clearCache();
     this.waits.clear();
   }
 
@@ -82,9 +93,11 @@ export class Lookup {
     }
     const facts = verify(target, data);
     if (!facts) return;
+    if (!this.ttl) return { facts };
+    const reuse = this.ttl * 60_000;
     clearTimeout(this.cache.get(url)?.timer);
     const timer = setTimeout(() => this.cache.delete(url), reuse);
-    const entry: Entry = { facts, expires: Date.now() + reuse, timer };
+    const entry: Cached = { facts, expires: Date.now() + reuse, timer };
     this.cache.set(url, entry);
     return entry;
   }

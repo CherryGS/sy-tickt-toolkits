@@ -36,6 +36,27 @@ it("isolates successes per window and expires at ten minutes even after a cache 
   expect(lookup.cached(repo)).toBeUndefined();
 });
 
+it("changes expiry from receipt and keeps service waits while reuse is off", async () => {
+  lookup.setLifetime(1);
+  const first = await lookup.load(repo, signal);
+  vi.advanceTimersByTime(59999);
+  expect(lookup.cached(repo)).toBe(first);
+  lookup.setLifetime(1);
+  vi.advanceTimersByTime(1);
+  expect(lookup.cached(repo)).toBeUndefined();
+  request.mockResolvedValueOnce(reply(200, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1080" }));
+  await lookup.load(repo, signal);
+  lookup.setLifetime(0);
+  expect(lookup.cached(repo)).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+  expect(await lookup.load(repo, signal)).toBeUndefined();
+  expect(request).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(20000);
+  expect((await lookup.load(repo, signal))?.facts.title).toBe("a/b");
+  expect(lookup.cached(repo)).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it("respects remaining quota, the last successful reset and service isolation", async () => {
   request.mockResolvedValueOnce(reply(200, { "x-ratelimit-remaining": "1", "x-ratelimit-reset": "1200" }))
     .mockResolvedValueOnce(reply(200, { "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1100" }));

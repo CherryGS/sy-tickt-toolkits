@@ -52,6 +52,10 @@ it("compares exact complete bytes and uses the current stem, extension and MIME 
   expect(file.size).toBe(1000);
   expect(candidateFile(new Uint8Array(900), job)).toMatchObject({ type: "image/avif", name: job.name, size: 900 });
   expect(candidateFile(new Uint8Array(901), job)).toBeUndefined();
+  expect(candidateFile(new Uint8Array(200), { ...job, minimumSaving: 80 })?.size).toBe(200);
+  expect(candidateFile(new Uint8Array(201), { ...job, minimumSaving: 80 })).toBeUndefined();
+  expect(candidateFile(new Uint8Array(999), { ...job, minimumSaving: 0 })?.size).toBe(999);
+  expect(candidateFile(new Uint8Array(1000), { ...job, minimumSaving: 0 })).toBeUndefined();
   expect(candidateFile(new Uint8Array(999), { ...job, manual: true })?.size).toBe(999);
   expect(candidateFile(new Uint8Array(1000), { ...job, manual: true })).toBeUndefined();
 });
@@ -61,7 +65,7 @@ it("encodes oriented pixels once and verifies the displayed result before select
   const encode = vi.fn(async () => still);
   const chosen = await convert(job, encode);
   expect(chosen).toMatchObject({ name: job.name, size: still.length, type: "image/avif" });
-  expect(encode).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ width: 2, height: 1 }));
+  expect(encode).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ width: 2, height: 1 }), 50);
   const options = { imageOrientation: "from-image", colorSpaceConversion: "default" };
   expect(decode).toHaveBeenNthCalledWith(1, file, options);
   expect(decode).toHaveBeenNthCalledWith(2, chosen, options);
@@ -103,5 +107,11 @@ it("keeps decode failures local to the worker item and selects the qualified sin
     quality: 50, qualityAlpha: 100, bitDepth: 8, subsample: 3, speed: 8,
   }));
   expect(worker.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ name: job.name }));
+  bitmapDisplay();
+  await worker.onmessage({ data: { ...job, quality: 93, minimumSaving: 80 } });
+  expect(encode).toHaveBeenLastCalledWith(expect.any(Uint8ClampedArray), 2, 1, expect.objectContaining({
+    quality: 93, qualityAlpha: 100, bitDepth: 8, subsample: 3, speed: 8,
+  }));
+  expect(worker.postMessage).toHaveBeenLastCalledWith("insufficient");
   vi.doUnmock("@jsquash/avif/codec/enc/avif_enc.js");
 });

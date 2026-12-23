@@ -74,7 +74,7 @@ export function connectShorthandSettings(plugin: Plugin, host: Host) {
 
   if (frontend !== "desktop" && frontend !== "browser-desktop") return;
   show = addDetail(plugin.setting, "闪念速记",
-    "同步后，所有启用本工具的手机都会更新闪念笔记本和路径，每次仅覆盖一次。",
+    "保存后，每台启用此功能的手机都会在同步后覆盖一次闪念速记笔记本和路径，包括手机上新改的设置。关闭窗口会放弃未保存的更改。",
     () => createSettings({
       ...store,
       session: () => active?.signal,

@@ -6,7 +6,7 @@ note for its design, code, data and checks.
 
 | Search terms | Effect | Tool and note |
 | --- | --- | --- |
-| Night, dark mode, image, invert, dim, brightness, 降低亮度, 恢复反色 | Change how local images look while reading | [night-image-dimming](src/tools/night-image-dimming/README.md) |
+| Night, dark mode, image, invert, dim, brightness, 降低亮度, 跟随默认 | Change how local images look while reading | [night-image-dimming](src/tools/night-image-dimming/README.md) |
 | Paste, clipboard, image menu, screenshot, upload, AVIF, ICC, Display P3, sRGB, compress, asset, relink, toast, 粘贴, 压缩, 转换为 AVIF, 替换引用 | Choose smaller images on paste or convert an existing asset and relink its references | [automatic-avif](src/tools/automatic-avif/README.md) |
 | Tags, code, hierarchy, classification, expand, collapse, fold, 标签, 编码, 逐层, 展开, 折叠 | Group coded tags and step each branch one level with the panel buttons | [coded-tag-display](src/tools/coded-tag-display/README.md) |
 | Hover, tooltip, link, preview, Bilibili, BV, GitHub, 链接, 悬停, 预览, 分P | Read video or repository details in a note | [link-hover-card](src/tools/link-hover-card/README.md) |
@@ -21,6 +21,9 @@ For settings, activation, sync, 工具开关 or 工作空间同步, see the
 [switch contract](../../project-doc/design/webui/tool-switches/summary.md)
 and [integration tests](src/integration/tool-switches.test.ts). The integration
 maps tool IDs to booleans in `tool-switches.json` in workspace plugin data.
+The optional `options` object groups preferences by page. See
+[fields and validation](src/integration/settings/options.ts) and
+[settings pages](src/integration/settings/view.ts) for controls and previews.
 It owns the desktop Setting, fresh reads, save ordering and adapter lifetimes.
 [Detail rows](src/integration/tool-details.ts) preserve drafts until the dialog closes.
 

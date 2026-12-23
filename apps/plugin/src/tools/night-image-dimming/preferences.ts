@@ -1,68 +1,104 @@
 import { markerDirectory } from "./address";
 
+export type Treatment = "invert" | "dim";
+export type Choice = Treatment | "default";
+export type Records = Map<string, "regular" | "blocked">;
+
 export interface Storage {
-  list(directory: string): Promise<Set<string>>;
-  write(path: string, present: boolean): Promise<void>;
+  list(directory: string): Promise<Records>;
+  read(path: string): Promise<Treatment>;
+  write(path: string, choice: Choice): Promise<void>;
   report(message: string): void;
 }
 
 export class Preferences {
-  private dimmed = new Set<string>();
+  private stored?: Records;
+  private readonly choices = new Map<string, Treatment>();
   private readonly uncertain = new Set<string>();
   private readonly pending = new Set<string>();
-  private loaded = false;
-  private reading = false;
+  private listing = false;
   private closed = false;
 
   constructor(private readonly storage: Storage, private readonly refresh: () => void) {}
 
-  isDimmed(marker: string) {
-    return this.dimmed.has(marker);
+  choice(marker: string): Choice {
+    // Read only records encountered in this window. A failed read or save
+    // may be retried by a menu opening, never by a routine repaint.
+    if (this.stored?.get(marker) === "regular" && !this.choices.has(marker) && !this.uncertain.has(marker)) {
+      void this.resolve(marker);
+    }
+    return this.choices.get(marker) ?? "default";
   }
 
   available(marker: string) {
-    return !this.closed && this.loaded && !this.uncertain.has(marker) && !this.pending.has(marker);
+    return !this.closed && !!this.stored && (!this.stored.has(marker) || this.choices.has(marker)) &&
+      !this.uncertain.has(marker) && !this.pending.has(marker);
   }
 
-  private remember(marker: string, dimmed: boolean) {
-    if (dimmed) this.dimmed.add(marker);
-    else this.dimmed.delete(marker);
+  private remember(marker: string, choice: Choice) {
+    if (choice === "default") {
+      this.stored?.delete(marker);
+      this.choices.delete(marker);
+    } else {
+      this.stored?.set(marker, "regular");
+      this.choices.set(marker, choice);
+    }
+    this.uncertain.delete(marker);
   }
 
-  async readIfNeeded() {
-    if (this.closed || this.reading || (this.loaded && !this.uncertain.size)) return;
-    this.reading = true;
-    const recheck = [...this.uncertain];
-    try {
-      const stored = await this.storage.list(markerDirectory);
-      if (this.closed) return;
-      // A retry can overlap other writes. Resolve only addresses that were
-      // uncertain when this read started, preserving every newer result.
-      if (!this.loaded) {
-        this.dimmed = stored;
-        this.loaded = true;
-      } else {
-        for (const marker of recheck) {
-          this.remember(marker, stored.has(marker));
-          this.uncertain.delete(marker);
-        }
+  private readError() {
+    if (!this.closed) this.storage.report("无法读取夜间图片偏好。请重新打开图片菜单重试。");
+  }
+
+  async readIfNeeded(marker?: string) {
+    if (this.closed || this.listing) return;
+    if (this.stored) {
+      if (marker && (this.uncertain.has(marker) || this.stored.get(marker) === "blocked")) {
+        await this.resolve(marker, true);
       }
+      return;
+    }
+    this.listing = true;
+    try {
+      this.stored = await this.storage.list(markerDirectory);
+      if (!this.closed) this.refresh();
     } catch {
-      if (!this.closed) this.storage.report("无法读取夜间图片偏好。请重新打开图片菜单重试。");
+      this.readError();
+    } finally {
+      this.listing = false;
+    }
+  }
+
+  private async resolve(marker: string, retry = false) {
+    if (this.closed || this.pending.has(marker)) return;
+    this.pending.add(marker);
+    try {
+      // A retry can overlap changes to other addresses. Only use the
+      // fresh listing for this address, including a confirmed removal.
+      const records = retry ? await this.storage.list(markerDirectory) : this.stored;
+      if (this.closed) return;
+      const record = records?.get(marker);
+      if (record === "blocked") return;
+      const choice = record ? await this.storage.read(`${markerDirectory}/${marker}`) : "default";
+      if (this.closed) return;
+      this.remember(marker, choice);
+    } catch {
+      this.uncertain.add(marker);
+      this.readError();
       return;
     } finally {
-      this.reading = false;
+      this.pending.delete(marker);
     }
     this.refresh();
   }
 
-  async set(marker: string, dimmed: boolean) {
-    if (!this.available(marker)) return;
+  async set(marker: string, choice: Choice) {
+    if (!this.available(marker) || this.choice(marker) === choice) return;
     this.pending.add(marker);
     try {
-      await this.storage.write(`${markerDirectory}/${marker}`, dimmed);
+      await this.storage.write(`${markerDirectory}/${marker}`, choice);
       if (this.closed) return;
-      this.remember(marker, dimmed);
+      this.remember(marker, choice);
     } catch {
       if (this.closed) return;
       this.uncertain.add(marker);

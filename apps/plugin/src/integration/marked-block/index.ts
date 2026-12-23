@@ -1,5 +1,5 @@
 import type * as SiYuan from "siyuan";
-import { actions, type Store } from "../../tools/marked-block-move";
+import { actions, type MoveOptions, type Store } from "../../tools/marked-block-move";
 import { api, environment } from "./environment";
 import { deviceStore } from "./device";
 import { runDesktop, type Stage } from "./runtime";
@@ -21,7 +21,9 @@ const labels: Record<Stage, string> = {
 };
 const stages = Object.keys(labels);
 
-export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
+export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
+  options: () => MoveOptions = () => ({ mark: true, color: "#e69a26", alpha: 14, confirm: "none", toast: true }),
+  openSettings: () => void = () => plugin.openSetting()) {
   const writable = () => window.siyuan.config?.readonly === false && !window.siyuan.isPublish;
   if (!writable() || sy.getFrontend() !== "desktop" || sy.getBackend() !== "windows" ||
       typeof process === "undefined" || process.platform !== "win32") return;
@@ -39,7 +41,7 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   } catch {
     const enable = addDetail(plugin.setting, "块移动", "当前桌面无法访问本机验证记录，块移动已停用。",
       () => document.createElement("div"));
-    return { enable, close: () => enable(false) };
+    return { enable, refresh() {}, close: () => enable(false) };
   }
   function notify(text: string, error = false) {
     const escaped = document.createElement("span");
@@ -55,18 +57,33 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   function showSource(ids: readonly string[]) {
     marker.remove();
     if (!ids.length || !current()) return;
+    const { mark, color, alpha } = options();
+    if (!mark || !/^#[0-9a-f]{6}$/i.test(color) || !Number.isFinite(alpha)) return;
+    const fill = color + Math.round(alpha * 255 / 100).toString(16).padStart(2, "0");
     const blocks = ids.map(id => `[data-node-id="${id}"]`).join(",");
     marker.textContent = `
       [data-type="wnd"] .protyle-content > .protyle-wysiwyg > :is(${blocks}),
       [data-type="wnd"] .protyle-content > .protyle-wysiwyg [data-type="NodeList"] > :is(${blocks}) {
-        box-shadow: -3px 0 #e69a26, inset 0 0 0 100vmax rgb(230 154 38 / 14%);
+        box-shadow: -3px 0 ${color}, inset 0 0 0 100vmax ${fill};
       }`;
     document.head.append(marker);
   }
   const tool = actions({
-    showSource,
+    showSource, options,
+    async confirm(message, signal) {
+      let cancel!: () => void;
+      try {
+        return await new Promise<boolean>(resolve => {
+          cancel = () => resolve(false);
+          signal.addEventListener("abort", cancel, { once: true });
+          sy.confirm("确认移动", message, () => resolve(true), cancel);
+        });
+      } finally {
+        signal.removeEventListener("abort", cancel);
+      }
+    },
     current, activation, store, key: () => environment(sy).key,
-    post: api(sy, current), notify, settings: () => { if (current()) plugin.openSetting(); },
+    post: api(sy, current), notify, settings: () => { if (current()) openSettings(); },
     refresh: () => render?.(),
     check: async key => {
       const signal = activation();
@@ -90,16 +107,19 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
       element.className = "fn__flex";
       const details = document.createElement("div");
       details.className = "fn__flex-1 fn__flex-center";
+      const heading = document.createElement("strong");
+      heading.textContent = "兼容性验证";
       const status = document.createElement("output");
+      status.className = "b3-label__text fn__block";
       const bar = document.createElement("progress");
       bar.setAttribute("aria-label", "块移动验证进度");
       bar.max = stages.length;
       bar.style.cssText = "width:100%;height:8px;accent-color:var(--b3-theme-primary)";
-      details.append(status, bar);
+      details.append(heading, status, bar);
       const button = document.createElement("button");
       button.type = "button";
       button.className = "b3-button b3-button--outline fn__flex-center";
-      button.onclick = () => void tool.check();
+      button.onclick = () => { if (button.isConnected) void tool.check(); };
       element.style.gap = "16px";
       element.append(details, button);
       render = () => {
@@ -121,9 +141,9 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     const ctx = { protyle: detail.protyle, blocks: Array.from(detail.blockElements) };
     for (const item of tool.menu(ctx)) detail.menu.addItem(item);
   }
-  const recheck = () => { if (marker.isConnected) tool.passed(); };
+  const recheck = () => { tool.passed(); render?.(); };
   function enable(value: boolean) {
-    if (!!abort === value) return;
+    if ((closed && value) || !!abort === value) return;
     if (value) {
       abort = new AbortController();
       plugin.eventBus.on("click-blockicon", open);
@@ -138,5 +158,9 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     show(value);
     render?.();
   }
-  return { enable, close() { closed = true; enable(false); render = undefined; } };
+  return {
+    enable,
+    refresh() { if (activation() && current()) tool.repaint(); },
+    close() { closed = true; enable(false); render = undefined; },
+  };
 }

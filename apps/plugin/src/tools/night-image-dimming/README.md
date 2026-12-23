@@ -1,8 +1,8 @@
 # Night image filters
 
 Read the [behavior contract](../../../../../project-doc/design/webui/night-image-dimming/summary.md)
-for the **降低亮度** and **恢复反色** actions, default inversion, and recovery
-after an uncertain save.
+for the **跟随默认**, **反色** and **降低亮度** choices and recovery after
+an uncertain save.
 
 - The [workspace switch](../../integration/tool-switches.ts) connects the [SiYuan adapter](../../integration/night-image-dimming.ts)
   to the [public entry](index.ts). The adapter owns `open-menu-image`, DOM
@@ -10,12 +10,16 @@ after an uncertain save.
   lifecycle override keeps another window's writes from restarting the plugin.
 - [Display](display.ts) scopes screen filters to live note images, rendered
   previews and the enlarged gallery. It reads the document's effective
-  theme. Images and note markup stay unchanged.
+  theme. Refresh the connected instance for a workspace default, brightness
+  or enlarged-view change to retain viewer identity and pending saves.
+  Images and note markup stay unchanged.
 - [Preferences](preferences.ts) owns this window's display choices, pending
   writes and retries. [Address matching](address.ts) uses `@noble/hashes`
   ([license](../../../public/LICENSE-noble-hashes.txt)) to identify workspace
-  exceptions. Preserve the [marker format](../../../../../project-doc/implementation/adr/night-image-markers.md)
-  and existing plugin data when removing or changing the tool.
+  records. Preserve the [treatment format](../../../../../project-doc/implementation/adr/night-image-treatments.md).
+  Read the existing `.dim` body on demand. `1` means dim, `2` means invert,
+  and absence follows the workspace default. Older clients treat both
+  stored values as dim. Never erase an unrecognized value.
 
 Run `pnpm --dir apps/plugin test night-image-dimming` from the repository
 root for [address](address.test.ts), [concurrency](preferences.test.ts) and

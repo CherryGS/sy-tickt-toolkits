@@ -4,6 +4,7 @@ import type { IMenu, Plugin } from "siyuan";
 import { connectNightImages } from "./night-image-dimming";
 
 const read = vi.fn();
+const body = vi.fn();
 const report = vi.fn();
 
 const directory = "night-image-dimming/v1";
@@ -27,10 +28,14 @@ const plugin = {
   removeData: vi.fn(),
   eventBus: { on: vi.fn(), off: vi.fn() },
 };
-let unload: (() => void) | undefined;
-function start() {
-  unload = connectNightImages(plugin as unknown as Plugin, { fetchSyncPost: read, showMessage: report });
+let unload: ReturnType<typeof connectNightImages> | undefined;
+function start(options?: Parameters<typeof connectNightImages>[2]) {
+  unload = connectNightImages(plugin as unknown as Plugin, {
+    fetchSyncPost: (url, ...args) => url === "/api/file/getFile" ? body(url, ...args) : read(url, ...args),
+    showMessage: report,
+  }, options);
   expect(plugin.eventBus.on).toHaveBeenCalledWith("open-menu-image", expect.any(Function));
+  return unload;
 }
 
 function photo(selector = "#a") {
@@ -48,11 +53,17 @@ function open(selector = "#a") {
   } };
   const handler = plugin.eventBus.on.mock.lastCall![1];
   handler({ detail: { menu, element: photo(selector).parentElement } });
+  const selected = item?.submenu?.find(choice => choice.checked)?.label;
+  if (item) {
+    expect(item.label).toBe(`夜间图片滤镜（${selected}）`);
+    expect(item.submenu?.map(choice => choice.label)).toEqual(["跟随默认", "反色", "降低亮度"]);
+    expect(item.submenu?.filter(choice => choice.checked)).toHaveLength(1);
+  }
   return {
     button,
-    label: item?.label,
-    click() {
-      item?.click?.(button, new MouseEvent("click"));
+    label: selected,
+    click(label = "降低亮度") {
+      item?.submenu?.find(choice => choice.label === label)?.click?.(button, new MouseEvent("click"));
       button.remove();
     },
   };
@@ -73,6 +84,7 @@ beforeEach(() => {
   session.isPublish = false;
   window.siyuan = session as typeof window.siyuan;
   read.mockResolvedValue(absent);
+  body.mockResolvedValue(1);
   plugin.saveData.mockResolvedValue(ok);
   plugin.removeData.mockResolvedValue(ok);
   mode("dark");
@@ -118,7 +130,7 @@ it("uses screen-only filters without writing to reading views, selection wrapper
   for (const selector of ["#remote", ".emoji", "#icon", "#cover", ".img"]) expect(filter(selector)).toBeUndefined();
   expect(filter("#b")).toBe(invert);
   expect(open("#remote").label).toBeUndefined();
-  expect(open("#thumb").label).toBe("恢复反色");
+  expect(open("#thumb").label).toBe("降低亮度");
   expect(plugin.removeData).not.toHaveBeenCalled();
   photo("#a").parentElement!.classList.add("img--select");
   expect(filter()).toBe(dim);
@@ -184,7 +196,97 @@ it("only honors regular marker files", async () => {
   await flush();
   expect(filter()).toBe(invert);
   expect(filter("#b")).toBe(invert);
+  expect(open().label).toBeUndefined();
+  expect(open("#b").label).toBeUndefined();
+  expect(body).not.toHaveBeenCalled();
   expect(report).not.toHaveBeenCalled();
+});
+
+it("updates legacy records in place and keeps explicit choices independent of refreshed defaults", async () => {
+  const settings = { mode: "invert" as "invert" | "dim", level: 35, zoom: false };
+  read.mockResolvedValue(listing(a, "unrelated.dim"));
+  body.mockResolvedValueOnce("1");
+  const connection = start(() => settings);
+  await flush();
+  expect(body).toHaveBeenCalledExactlyOnceWith("/api/file/getFile",
+    { path: `/data/storage/petal/test-plugin/${directory}/${a}` }, undefined, false, expect.any(AbortSignal));
+  expect(filter()).toBe("brightness(35%)");
+  expect(filter("#full")).toBeUndefined();
+  expect(open().label).toBe("降低亮度");
+  open().click("反色");
+  await flush();
+  expect(plugin.saveData).toHaveBeenCalledExactlyOnceWith(`${directory}/${a}`, "2");
+  expect(open().label).toBe("反色");
+  settings.mode = "dim";
+  settings.level = 10;
+  settings.zoom = true;
+  connection.refresh();
+  for (const selector of ["#a", "#thumb", "#full"]) expect(filter(selector)).toBe(invert);
+  expect(filter("#b")).toBe("brightness(10%)");
+  open("#thumb").click("跟随默认");
+  await flush();
+  expect(plugin.removeData).toHaveBeenCalledExactlyOnceWith(`${directory}/${a}`);
+  expect(filter()).toBe("brightness(10%)");
+  expect(open().label).toBe("跟随默认");
+  photo("#cover").click();
+  settings.level = 100;
+  connection.refresh();
+  expect(filter()).toBe("brightness(100%)");
+  expect(filter("#full")).toBeUndefined();
+  expect(body).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledOnce();
+  connection();
+  unload = undefined;
+  connection.refresh();
+  expect(document.head.querySelector("style[media=screen]")).toBeNull();
+});
+
+it("keeps an unreadable body unknown and retries only from the image menu", async () => {
+  read.mockResolvedValue(listing(a));
+  body.mockResolvedValueOnce("unexpected").mockResolvedValueOnce({ code: 500 }).mockResolvedValueOnce(2);
+  const connection = start(() => ({ mode: "dim", level: 70, zoom: true }));
+  await flush();
+  expect(filter()).toBe(dim);
+  expect(report).toHaveBeenCalledOnce();
+  connection.refresh();
+  expect(body).toHaveBeenCalledOnce();
+  expect(open().label).toBeUndefined();
+  await flush();
+  expect(report).toHaveBeenCalledTimes(2);
+  expect(open().label).toBeUndefined();
+  await flush();
+  expect(open().label).toBe("反色");
+  expect(filter("#thumb")).toBe(invert);
+  expect(plugin.removeData).not.toHaveBeenCalled();
+  expect(plugin.saveData).not.toHaveBeenCalled();
+});
+
+it("preserves pending and uncertain writes during settings refresh, then reads back the actual treatment", async () => {
+  read.mockResolvedValue(listing(a));
+  body.mockResolvedValueOnce(1).mockResolvedValueOnce(2);
+  let fail!: () => void;
+  plugin.saveData.mockReturnValueOnce(new Promise((_, reject) => { fail = () => reject(new Error()); }));
+  const settings = { mode: "invert" as const, level: 40, zoom: true };
+  const connection = start(() => settings);
+  await flush();
+  open().click("反色");
+  settings.level = 55;
+  connection.refresh();
+  expect(filter("#thumb")).toBe("brightness(55%)");
+  expect(open().label).toBeUndefined();
+  fail();
+  await flush();
+  settings.zoom = false;
+  connection.refresh();
+  expect(report).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledOnce();
+  expect(filter()).toBe("brightness(55%)");
+  expect(open().label).toBeUndefined();
+  await flush();
+  expect(filter()).toBe(invert);
+  expect(filter("#full")).toBeUndefined();
+  expect(open().label).toBe("反色");
+  expect(plugin.saveData).toHaveBeenCalledOnce();
 });
 
 it("ignores the session cache and withholds actions for prohibited writes, pending writes and light mode", async () => {
@@ -198,7 +300,7 @@ it("ignores the session cache and withholds actions for prohibited writes, pendi
   expect(open().label).toBeUndefined();
   session.isPublish = false;
   const stale = open();
-  expect(stale.label).toBe("降低亮度");
+  expect(stale.label).toBe("跟随默认");
   mode("light");
   await flush();
   expect(stale.button.isConnected).toBe(false);
@@ -233,8 +335,8 @@ it("ignores the session cache and withholds actions for prohibited writes, pendi
   expect(filter("#preview")).toBe(dim);
   expect(read).toHaveBeenCalledTimes(1);
   const clear = open("#thumb");
-  expect(clear.label).toBe("恢复反色");
-  clear.click();
+  expect(clear.label).toBe("降低亮度");
+  clear.click("跟随默认");
   await flush();
   expect(plugin.removeData).toHaveBeenCalledExactlyOnceWith(`${directory}/${a}`);
   expect(filter("#preview")).toBe(invert);
@@ -255,7 +357,7 @@ it.each([
   expect(open().label).toBeUndefined();
   await flush();
   expect(filter()).toBe(dim);
-  expect(open().label).toBe("恢复反色");
+  expect(open().label).toBe("降低亮度");
 });
 
 it("rechecks an uncertain save after failed reads without automatically repeating the write", async () => {
@@ -263,7 +365,7 @@ it("rechecks an uncertain save after failed reads without automatically repeatin
   plugin.removeData.mockResolvedValueOnce({ code: 500 });
   start();
   await flush();
-  open().click();
+  open().click("跟随默认");
   await flush();
   expect(report).toHaveBeenCalledOnce();
   expect(filter()).toBe(dim);
@@ -279,7 +381,7 @@ it("rechecks an uncertain save after failed reads without automatically repeatin
   expect(open().label).toBeUndefined();
   await flush();
   expect(filter()).toBe(invert);
-  expect(open().label).toBe("降低亮度");
+  expect(open().label).toBe("跟随默认");
   expect(plugin.removeData).toHaveBeenCalledOnce();
 });
 
@@ -300,7 +402,7 @@ it("bounds hangs and ignores late responses after a fresh read", async () => {
   confirm();
   await flush();
   expect(filter()).toBe(invert);
-  expect(open().label).toBe("降低亮度");
+  expect(open().label).toBe("跟随默认");
   expect(plugin.saveData).toHaveBeenCalledOnce();
 });
 

@@ -38,6 +38,7 @@ let finish: (result: File | string) => void;
 let close: () => void;
 let protyle: { notebookId: string; block: { rootID: string }; disabled: boolean; wysiwyg: { element: HTMLElement } };
 let image: HTMLImageElement;
+let options: ReturnType<NonNullable<Parameters<typeof connectAutomaticAvif>[2]>>;
 
 function open(src = source) {
   image.dataset.src = src;
@@ -84,8 +85,9 @@ beforeEach(() => {
     wysiwyg: { element: document.querySelector("div")! },
   };
   image = document.querySelector("img")!;
+  options = { paste: true, manual: true, q: 50, save: 10, min: 0, notice: "detailed" };
   close = connectAutomaticAvif({ name: "tools", eventBus } as unknown as Plugin,
-    { fetchSyncPost: post, showMessage: show, hideMessage: hide });
+    { fetchSyncPost: post, showMessage: show, hideMessage: hide }, () => options);
 });
 afterEach(() => {
   close();
@@ -114,7 +116,7 @@ it("locks the source, confirms stored bytes and uses one dry run then the same g
   await start();
   await start();
   expect(read).toHaveBeenCalledOnce();
-  expect(send).toHaveBeenCalledExactlyOnceWith({ file: expect.objectContaining({ size: 100 }), name, manual: true });
+  expect(send).toHaveBeenCalledExactlyOnceWith({ file: expect.objectContaining({ size: 100 }), name, manual: true, quality: 50 });
   await vi.advanceTimersByTimeAsync(1000);
   expect(show).toHaveBeenCalledExactlyOnceWith("正在转换为 AVIF…", -1);
   await complete();
@@ -133,6 +135,40 @@ it("locks the source, confirms stored bytes and uses one dry run then the same g
   expect(terminate).toHaveBeenCalledOnce();
   await start();
   expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("rechecks the menu switch and snapshots quality and notifications on click without paste cutoffs", async () => {
+  const replaced = open()!;
+  const stale = open()!;
+  replaced.click!(document.createElement("button"), new MouseEvent("click"));
+  options.manual = false;
+  stale.click!(document.createElement("button"), new MouseEvent("click"));
+  expect(open()).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
+  options = { paste: false, manual: true, q: 82, save: 80, min: 500, notice: "errors" };
+  stale.click!(document.createElement("button"), new MouseEvent("click"));
+  expect(read).not.toHaveBeenCalled();
+  const success = mapping(false);
+  success.data.skippedNotebooks = [];
+  success.data.unavailableAttributeViews = [];
+  post.mockResolvedValueOnce({ code: 0, data: successful }).mockResolvedValueOnce(mapping(true)).mockResolvedValueOnce(success);
+  const request = start();
+  options.q = 1;
+  options.notice = "compact";
+  await request;
+  expect(send).toHaveBeenCalledExactlyOnceWith({ file: expect.objectContaining({ size: 100 }), name, manual: true, quality: 82 });
+  await vi.advanceTimersByTimeAsync(1500);
+  await complete();
+  expect(post).toHaveBeenCalledTimes(3);
+  expect(show).not.toHaveBeenCalled();
+  post.mockResolvedValueOnce({ code: 0, data: successful }).mockResolvedValueOnce(mapping(true)).mockResolvedValueOnce(success);
+  await start();
+  await complete();
+  expect(show.mock.lastCall![0]).toBe("AVIF 图片：已替换 3 处引用，保留原图");
+  options.notice = "errors";
+  await start();
+  await complete();
+  expect(show.mock.lastCall![0]).toMatch(/跳过 1 个笔记本.*1 个数据库不可用/);
 });
 
 it("stops before upload on a stale selection, unsupported image, no gain or timeout", async () => {

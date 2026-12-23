@@ -9,7 +9,9 @@ an asset and change references across notebooks. It retains the original.
   triggers through the [SiYuan adapter](../../integration/automatic-avif.ts)
   to the [public entry](index.ts). The adapter owns `before-upload-assets`,
   `open-menu-image`, editor checks, worker lifetimes, kernel calls, native
-  notifications and teardown. Recheck the [upload coordinator](../../../../../project-doc/design/standard/automatic-avif/probes/host.md)
+  notifications and teardown. It snapshots preferences on paste or manual
+  invocation. Both use the selected quality. Only paste uses the small-file
+  cutoff and minimum saving. Recheck the [upload coordinator](../../../../../project-doc/design/standard/automatic-avif/probes/host.md)
   and [relink behavior](../../../../../project-doc/design/standard/automatic-avif/topics/workflow.md#manual-conversion)
   when changing the supported SiYuan version.
 - [Selection](selection.ts) identifies positions to consider, preserves
@@ -20,7 +22,8 @@ an asset and change references across notebooks. It retains the original.
   profiles. [Conversion](convert.ts) decodes the original bytes with browser
   color management and reads sRGB pixels, then checks oriented dimensions
   and alpha against the decoded AVIF. [Paste summaries](results.ts) include unchanged
-  images when measuring paste savings.
+  images when measuring paste savings. Notification preferences can shorten
+  or silence ordinary successes. Keep partial results and warnings visible.
 - [Manual conversion](manual.ts) guards asset identity and concurrent
   invocations, verifies upload and preflight results and counts confirmed
   references. SiYuan handles the global rewrite and editor reload. Avoid

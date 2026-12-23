@@ -1,7 +1,7 @@
 import type { APIFormData, IAssetUploadDecision, IEventBusMap, Plugin, UploadAssetRequestInput } from "siyuan";
 import {
   assetURL, avifName, batchDuration, imagePath, ManualConversions, manualDuration, pasteNotice, planPaste,
-  workerPath, type Conversion, type Notice, type Outcome,
+  defaults, workerPath, type AvifOptions, type Conversion, type Notice, type Outcome,
 } from "../tools/automatic-avif";
 
 type Request = IEventBusMap["before-upload-assets"];
@@ -99,7 +99,7 @@ async function readAsset(path: string, signal: AbortSignal) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-export function connectAutomaticAvif(plugin: Plugin, host: Host) {
+export function connectAutomaticAvif(plugin: Plugin, host: Host, options: () => AvifOptions = () => defaults) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const manual = new ManualConversions();
@@ -107,6 +107,7 @@ export function connectAutomaticAvif(plugin: Plugin, host: Host) {
   // against its authenticated plugin route.
   const url = "/plugins/" + encodeURIComponent(plugin.name) + workerPath;
   let button: HTMLElement | undefined;
+  let menuVersion = 0;
 
   function notify(notice: Notice | undefined, id?: string) {
     if (!signal.aborted && notice) {
@@ -116,12 +117,17 @@ export function connectAutomaticAvif(plugin: Plugin, host: Host) {
 
   function beforeUpload({ detail }: CustomEvent<Request>) {
     const deadline = performance.now() + batchDuration;
-    const batch = planPaste(detail, uploadFilter(detail.protyle?.options?.upload?.accept));
-    if (!batch || detail.signal.aborted || signal.aborted) return;
-    const { files, jobs } = batch;
+    if (detail.signal.aborted || signal.aborted) return;
+    const settings = { ...options() };
+    const batch = planPaste(detail, uploadFilter(detail.protyle?.options?.upload?.accept), settings);
+    if (!batch) return;
+    const { files, jobs, outcomes } = batch;
+    if (!jobs.length) {
+      notify(pasteNotice(files, outcomes, settings));
+      return;
+    }
     const originals = files.slice();
     const combined = AbortSignal.any([signal, detail.signal]);
-    const outcomes: Outcome[] = [];
     const response = runWorker(url, jobs, combined, deadline).then<IAssetUploadDecision>(results => {
       if (detail.signal.aborted) return { action: "cancel" };
       jobs.forEach(({ index }, i) => {
@@ -133,18 +139,18 @@ export function connectAutomaticAvif(plugin: Plugin, host: Host) {
     });
     detail.respondWith(response);
     void response.then(() => {
-      if (!combined.aborted) notify(pasteNotice(originals, outcomes));
+      if (!combined.aborted) notify(pasteNotice(originals, outcomes, settings));
     });
   }
 
-  async function convert(path: string, deadline: number) {
+  async function convert(path: string, deadline: number, quality: number) {
     const read = new AbortController();
     const timeout = setTimeout(() => read.abort(), Math.max(0, deadline - performance.now()));
     const name = path.slice(path.lastIndexOf("/") + 1);
     try {
       const bytes = await readAsset(path, AbortSignal.any([signal, read.signal]));
       const file = new File([bytes], name);
-      const job = { file, manual: true, name: avifName(name) };
+      const job = { file, manual: true, name: avifName(name), quality };
       if (read.signal.aborted || performance.now() >= deadline) return "timeout" as const;
       signal.throwIfAborted();
       const [result] = await runWorker(url, [job], signal, deadline);
@@ -158,6 +164,8 @@ export function connectAutomaticAvif(plugin: Plugin, host: Host) {
   }
 
   function openMenu({ detail }: CustomEvent<ImageMenu>) {
+    const version = ++menuVersion;
+    if (signal.aborted || !options().manual) return;
     const image = selectedImage(detail);
     if (!image) return;
     const { path } = image;
@@ -165,11 +173,14 @@ export function connectAutomaticAvif(plugin: Plugin, host: Host) {
       label: "转换为 AVIF",
       bind: item => { button = item; },
       click() {
-        if (signal.aborted) return;
-        button = undefined;
+        if (signal.aborted || version !== menuVersion) return;
+        menuVersion++;
         const deadline = performance.now() + manualDuration;
+        const { manual: enabled, q, notice } = options();
+        if (!enabled) return;
+        button = undefined;
         const work = manual.start({ ...image, current: () => !signal.aborted && image.current() }, {
-          convert: () => convert(path, deadline),
+          convert: () => convert(path, deadline, q),
           async upload(file) {
             const form = new FormData() as APIFormData<UploadAssetRequestInput>;
             form.append("file[]", file);
@@ -189,11 +200,12 @@ export function connectAutomaticAvif(plugin: Plugin, host: Host) {
             if (response.code !== 0) throw new Error("Relink failed");
             return response.data;
           },
-        });
+        }, notice);
         if (!work) return;
 
         let progress: string | undefined;
-        const timer = setTimeout(() => { progress = host.showMessage("正在转换为 AVIF…", -1); }, 1000);
+        const timer = notice === "errors" ? undefined :
+          setTimeout(() => { progress = host.showMessage("正在转换为 AVIF…", -1); }, 1000);
         function cancel() {
           clearTimeout(timer);
           if (progress) host.hideMessage(progress);

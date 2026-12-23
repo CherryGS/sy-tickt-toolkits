@@ -82,7 +82,13 @@ class Panel {
 }
 
 let panel: Panel;
-let disconnect: () => void;
+let disconnect: ReturnType<typeof connectCodedTags>;
+function configure(code: boolean, step: boolean) {
+  disconnect();
+  const options = { code, step };
+  disconnect = connectCodedTags(() => ({ tree: panel }), () => options);
+  return options;
+}
 beforeEach(() => {
   vi.useFakeTimers();
   sort.sort = 0;
@@ -138,6 +144,72 @@ it("steps uneven branches independently and stops at either limit", () => {
   disconnect();
   expect(panel.collapseAll).toBe(Panel.prototype.collapseAll);
   expect(panel.expandAll).toBe(Panel.prototype.expandAll);
+});
+
+it("retains browsing and filtered folds on toolbar-only changes, with native bulk commands when off", () => {
+  const options = configure(true, false);
+  panel.collapseAll();
+  expect(panel.visible).toEqual([root, "Plain"]);
+  panel.search("Match");
+  panel.collapseAll();
+  expect(panel.visible).toEqual([root]);
+  const filtered = panel.rows;
+  options.step = true;
+  disconnect.refresh();
+  expect(panel.rows).toBe(filtered);
+  panel.expandAll();
+  expect(panel.visible).toEqual([root, mid]);
+  panel.search("");
+  expect(panel.visible).toEqual([root, "Plain"]);
+  options.step = false;
+  disconnect.refresh();
+  expect(panel.visible).toEqual([root, "Plain"]);
+  panel.expandAll();
+  expect(panel.visible).toEqual([root, mid, child, "Plain", "Plain/Leaf"]);
+});
+
+it("restores only qualifying coded folds when grouping resumes on this panel", () => {
+  const options = configure(true, false);
+  panel.collapseAll();
+  options.code = false;
+  disconnect.refresh();
+  expect(panel.visible).toEqual([root, mid, child, "Plain"]);
+  expect(panel.collapsed).toEqual(new Set(["Plain"]));
+  panel.data.splice(2, 1);
+  panel.rebuild();
+  panel.data = source();
+  panel.rebuild();
+  options.code = true;
+  disconnect.refresh();
+  expect(panel.collapsed).toEqual(new Set([root, "Plain"]));
+  disconnect();
+  disconnect.refresh();
+  expect(panel.rebuild).toBe(Panel.prototype.rebuild);
+  expect(panel.byLabel.get(child)?.item.depth).toBe(0);
+});
+
+it.each([0, 6])("switches toolbar behavior on the native tree in sort mode %i", mode => {
+  panel.sort = sort.sort = mode;
+  const options = configure(false, true);
+  const branch = tag("B/C", [tag("B/C/Leaf", null, 2)], 1);
+  panel.data = [tag(root), tag(mid), tag("B", [branch])];
+  panel.rebuild();
+  expect(panel.byLabel.get(mid)?.siblings).toBe(panel.data);
+  panel.collapseAll();
+  expect(panel.visible).toEqual([root, mid, "B", "B/C"]);
+  options.step = false;
+  disconnect.refresh();
+  panel.expandAll();
+  expect(panel.visible).toContain("B/C/Leaf");
+  panel.collapseAll();
+  expect(panel.visible).toEqual([root, mid, "B"]);
+  options.code = true;
+  disconnect.refresh();
+  expect(panel.byLabel.get(mid)?.item.depth).toBe(mode === 6 ? 0 : 1);
+  panel.expandAll();
+  expect(panel.visible).toContain("B/C/Leaf");
+  panel.collapseAll();
+  expect(panel.visible).toEqual(mode === 6 ? [root, mid, "B"] : [root, "B"]);
 });
 
 it("opens only direct children after an arrow fold, without changing arrow behavior", () => {

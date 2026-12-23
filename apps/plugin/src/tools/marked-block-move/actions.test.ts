@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { actions } from "./actions";
+import { actions, type MoveOptions } from "./actions";
 import { capture, place, type Mark } from "./engine";
 import type { Receipt, Store } from "./eligibility";
 
@@ -32,10 +32,12 @@ function setup() {
   const settings = vi.fn();
   const check = vi.fn(async (_key: string) => {});
   const showSource = vi.fn();
+  const options: MoveOptions = { mark: true, color: "#e69a26", alpha: 14, confirm: "none", toast: true };
+  const confirm = vi.fn(async (_message: string, _signal: AbortSignal) => true);
   let active: AbortController | undefined = new AbortController();
   const current = vi.fn(() => true);
   const tool = actions({ store, key: () => "current", current, activation: () => active?.signal, notify, showSource,
-    post: vi.fn(), refresh: vi.fn(), settings, check });
+    post: vi.fn(), refresh: vi.fn(), settings, check, options: () => options, confirm });
   function enable(on: boolean) {
     active?.abort();
     active = on ? new AbortController() : undefined;
@@ -43,14 +45,76 @@ function setup() {
   }
   const menu = (count = 1) => tool.menu({ protyle, blocks: blocks.slice(0, count) });
   vi.mocked(capture).mockImplementation(async ctx => ({
-    ids: ctx.blocks.map(b => b.dataset.nodeId!), folded: true, nested: false,
+    ids: ctx.blocks.map(b => b.dataset.nodeId!), folded: true, nested: false, root: ctx.protyle.block.rootID,
   } as Mark));
   async function click(index = 0, count = 1) {
     menu(count)[index]!.click!();
     await vi.waitFor(() => expect(tool.busy()).toBeUndefined());
   }
-  return { tool, menu, click, store, notify, settings, check, blocks, showSource, enable, current };
+  return { tool, menu, click, store, notify, settings, check, blocks, showSource, enable, current, options, confirm, protyle };
 }
+
+it("confirms only requested placements and keeps a canceled mark, retiring the old menu", async () => {
+  const f = setup();
+  f.options.confirm = "cross";
+  await f.click(0, 2);
+  vi.mocked(place).mockResolvedValue("target");
+  await f.click();
+  expect(f.confirm).not.toHaveBeenCalled();
+  f.protyle.block.rootID = "20261224000000-0000009";
+  f.confirm.mockResolvedValueOnce(false);
+  const menu = f.menu();
+  menu[1]!.click!();
+  expect(f.tool.busy()).toBe("move");
+  await vi.waitFor(() => expect(f.tool.busy()).toBeUndefined());
+  expect(f.confirm.mock.calls[0]?.[0]).toContain("2 个选中块移到另一文档的目标块后");
+  menu[1]!.click!();
+  expect(f.confirm).toHaveBeenCalledOnce();
+  expect(place).toHaveBeenCalledOnce();
+  expect(f.menu()[0]!.label).toBe("移动到此块前（2）");
+  await f.click();
+  expect(place).toHaveBeenCalledTimes(2);
+});
+
+it.each(["target", "pass", "activation"] as const)("rejects changed %s after confirmation", async change => {
+  const f = setup();
+  f.options.confirm = "always";
+  await f.click();
+  f.confirm.mockImplementationOnce(async () => {
+    if (change === "target") f.blocks[0]!.remove();
+    if (change === "pass") f.store.write({ key: "current", attempt: "other", status: "pending" });
+    if (change === "activation") {
+      f.enable(false);
+      f.enable(true);
+    }
+    return true;
+  });
+  await f.click();
+  expect(f.confirm).toHaveBeenCalledOnce();
+  expect(place).not.toHaveBeenCalled();
+  expect(f.showSource.mock.calls.at(-1)?.[0]).toHaveLength(change === "target" ? 1 : 0);
+});
+
+it.each([
+  [true, "moved", "已将"],
+  [false, "moved", ""],
+  [false, "uncertain", "移动结果未确认"],
+] as const)("uses the toast preference (%s) at dispatch for %s", async (toast, outcome, expected) => {
+  const f = setup();
+  f.options.toast = !toast;
+  await f.click();
+  f.notify.mockClear();
+  vi.mocked(place).mockImplementationOnce(async (_mark, _ctx, _side, _post, submit) => {
+    f.options.toast = toast;
+    expect(submit()).toBe(true);
+    f.options.toast = !toast;
+    f.enable(false);
+    return outcome;
+  });
+  await f.click();
+  expect(f.notify.mock.calls[0]?.[0] ?? "").toContain(expected);
+  expect(f.notify).toHaveBeenCalledTimes(expected ? 1 : 0);
+});
 
 it("opens settings without starting a check and rejects overlapping checks", async () => {
   const f = setup();

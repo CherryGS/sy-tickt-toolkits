@@ -11,8 +11,14 @@ dock through [the adapter](../../integration/coded-tag-display.ts) and
 ordered tag array before filtering. [Panel folds](folds.ts) separates coded
 folds from native folds across updates and steps each branch one level
 per toolbar click, including in manual mode and in panels with only native
-tags. All state is local to this panel.
-There are no data writes or other tool dependencies.
+tags. Fold state is local to this panel. There are no tag or order writes
+or other tool dependencies.
+
+The adapter's `refresh()` applies the two workspace preferences independently.
+Turning off grouping suspends coded browsing folds while complete updates
+continue to discard obsolete parents. Toolbar-only changes preserve the
+current rows and both fold sets. With stepping off the adapter delegates
+both commands to SiYuan on the displayed hierarchy.
 
 ## Host assumptions
 

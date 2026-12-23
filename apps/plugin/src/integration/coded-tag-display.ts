@@ -35,7 +35,10 @@ function complete(data: Tag[], depth = 0): boolean {
     (item.children === null || complete(item.children, depth + 1)));
 }
 
-function attach(tree: TagTree) {
+type TagOptions = { code: boolean; step: boolean };
+
+function attach(tree: TagTree, options: TagOptions) {
+  let { code, step: stepping } = options;
   const folds = new PanelFolds();
   const original = tree.rebuild;
   const descriptor = Object.getOwnPropertyDescriptor(tree, "rebuild");
@@ -60,10 +63,10 @@ function attach(tree: TagTree) {
     try {
       mode = activeSort();
       if (complete(source) && typeof window.Lute?.UnEscapeHTMLStr === "function") {
-        // Even manual loads can remove or rename a suspended parent.
+        // A suspended parent can disappear in manual mode or with grouping off.
         const { roots, parents } = classify(source, label => window.Lute.UnEscapeHTMLStr(label));
         folds.retain(parents);
-        if (compatible(tree) && !tree.pending && tree.sort === mode && mode !== manual) {
+        if (code && compatible(tree) && !tree.pending && tree.sort === mode && mode !== manual) {
           folds.present(tree, parents);
           tree.data = roots;
           original.call(tree, scroll ?? atTop);
@@ -87,9 +90,9 @@ function attach(tree: TagTree) {
   }
 
   function canStep() {
-    if (!connected || tree.rebuild !== rebuild || !compatible(tree) ||
+    if (!stepping || !connected || tree.rebuild !== rebuild || !compatible(tree) ||
         tree.pending || tree.sort !== activeSort()) return false;
-    if (!grouped && (tree.sort !== manual || !complete(tree.data))) return false;
+    if (!grouped && ((code && tree.sort !== manual) || !complete(tree.data))) return false;
     // SiYuan keeps every reachable row here, even outside the rendered
     // window. The byLabel index also contains descendants hidden by folds.
     return Array.isArray(tree.rows) && tree.rows.every(row => typeof row?.label === "string" && row.item);
@@ -131,8 +134,12 @@ function attach(tree: TagTree) {
   }
   return {
     tree,
-    refreshMode() {
-      if (tree.rebuild === rebuild && (mode !== activeSort() || (grouped && !compatible(tree)))) {
+    refreshMode(next: TagOptions) {
+      // A toolbar change needs no redraw. Rebuilding can interrupt a manual drag.
+      const hierarchyChanged = code !== next.code && (grouped || activeSort() !== manual);
+      code = next.code;
+      stepping = next.step;
+      if (tree.rebuild === rebuild && (hierarchyChanged || mode !== activeSort() || (grouped && !compatible(tree)))) {
         rebuild();
       }
     },
@@ -149,7 +156,12 @@ function attach(tree: TagTree) {
   };
 }
 
-export function connectCodedTags(getModel: (type: "tag") => unknown) {
+export function connectCodedTags(
+  getModel: (type: "tag") => unknown,
+  getOptions: () => TagOptions = () => ({ code: true, step: true }),
+) {
+  let options = { ...getOptions() };
+  let closed = false;
   let current: ReturnType<typeof attach> | undefined;
   function detach() {
     const previous = current;
@@ -157,16 +169,17 @@ export function connectCodedTags(getModel: (type: "tag") => unknown) {
     previous?.detach();
   }
   function discover() {
+    if (closed) return;
     try {
       const model = getModel("tag") as { tree?: TagTree } | undefined;
       const tree = model?.tree;
       if (current && (current.tree !== tree || tree?.disposed)) detach();
       if (current) {
-        current.refreshMode();
+        current.refreshMode(options);
       } else if (tree && compatible(tree) && !tree.pending && complete(tree.data)) {
-        current = attach(tree);
+        current = attach(tree, options);
         // An unsolicited rebuild cancels a native manual drag.
-        if (tree.sort === activeSort() && tree.sort !== manual) tree.rebuild();
+        if (options.code && tree.sort === activeSort() && tree.sort !== manual) tree.rebuild();
       }
     } catch {
       detach();
@@ -176,8 +189,16 @@ export function connectCodedTags(getModel: (type: "tag") => unknown) {
   // across desktop and mobile. Never initiate loads or inspect rendered rows.
   const timer = setInterval(discover, 250);
   discover();
-  return () => {
+  function disconnect() {
+    closed = true;
     clearInterval(timer);
     detach();
-  };
+  }
+  return Object.assign(disconnect, {
+    refresh() {
+      if (closed) return;
+      options = { ...getOptions() };
+      discover();
+    },
+  });
 }

@@ -1,7 +1,17 @@
 import type { Setting } from "siyuan";
 
-// SiYuan creates each row afresh on open. Mount its controls lazily, then
-// keep the same draft across off/on while this dialog remains open.
+type Detail = { description: string; mount(): HTMLElement };
+export type Details = Map<string, Detail>;
+const slots = new WeakMap<Setting, Details>();
+
+export function collectDetails(setting: Setting) {
+  const details: Details = new Map();
+  slots.set(setting, details);
+  return details;
+}
+
+// Mount native detail content lazily. Keep the same draft across page
+// changes and off/on for the lifetime of this dialog.
 export function addDetail(setting: Setting, title: string, description: string, create: () => HTMLElement) {
   let enabled = false;
   let panel: HTMLDivElement | undefined;
@@ -11,15 +21,14 @@ export function addDetail(setting: Setting, title: string, description: string, 
     panel.closest(".config-item")?.classList.toggle("fn__none", !enabled);
     if (enabled && !panel.firstChild) panel.append(create());
   }
-  setting.addItem({
-    title, description, direction: "row",
-    createActionElement() {
-      panel = document.createElement("div");
-      // The surrounding native row is inserted after this callback returns.
-      queueMicrotask(update);
-      return panel;
-    },
-  });
+  function mount() {
+    panel = document.createElement("div");
+    queueMicrotask(update);
+    return panel;
+  }
+  const details = slots.get(setting);
+  if (details) details.set(title, { description, mount });
+  else setting.addItem({ title, description, direction: "row", createActionElement: mount });
   return (value: boolean) => {
     enabled = value;
     update();

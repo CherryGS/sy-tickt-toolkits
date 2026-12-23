@@ -1,6 +1,14 @@
 import { capture, place, type Context, type Mark, type Post } from "./engine";
-import { identify } from "./evidence";
+import { identify, type Selection } from "./evidence";
 import { currentPass, verify, type Store } from "./eligibility";
+
+export interface MoveOptions {
+  mark: boolean;
+  color: string;
+  alpha: number;
+  confirm: "none" | "cross" | "always";
+  toast: boolean;
+}
 
 export interface Controls {
   store: Store;
@@ -12,6 +20,8 @@ export interface Controls {
   showSource(ids: readonly string[]): void;
   refresh(): void;
   settings(): void;
+  options(): MoveOptions;
+  confirm(message: string, signal: AbortSignal): Promise<boolean>;
   check(key: string): Promise<void>;
 }
 
@@ -20,8 +30,10 @@ export type Action = { label: string; click?: () => void; disabled?: boolean };
 export function actions(host: Controls) {
   let source: { mark: Mark; pass: string } | undefined;
   let busy: "verify" | "move" | undefined;
+  let generation = 0;
   function setSource(next?: typeof source) {
     if (source === next) return;
+    generation++;
     source = next;
     host.showSource(next?.mark.ids ?? []);
   }
@@ -69,7 +81,7 @@ export function actions(host: Controls) {
     const activation = host.activation();
     if (!activation || !host.current()) return [];
     const active = () => host.current() && !activation.aborted && activation === host.activation();
-    let original;
+    let original: Selection;
     try { original = identify(ctx); } catch { return []; }
     const token = pass();
     if (busy === "move") return [{ label: "正在处理块移动…", disabled: true }];
@@ -78,14 +90,17 @@ export function actions(host: Controls) {
       click() { if (active()) host.settings(); },
     }];
     const previous = source;
+    const opened = generation;
     const n = previous?.mark.ids.length;
     const multiple = ctx.blocks.length > 1;
+    const foldedTarget = () => ctx.blocks[0]!.dataset.type === "NodeHeading" && ctx.blocks[0]!.getAttribute("fold") === "1";
+    const folded = foldedTarget();
     const same = () => {
-      if (!active() || previous !== source || token !== pass()) return false;
+      if (!active() || opened !== generation || token !== pass()) return false;
       try {
         const current = identify(ctx);
         return original.root === current.root && original.notebook === current.notebook &&
-          original.ids.join() === current.ids.join();
+          original.ids.join() === current.ids.join() && folded === foldedTarget();
       } catch { return false; }
     };
     function stale() {
@@ -96,16 +111,32 @@ export function actions(host: Controls) {
       } else report("菜单已过期，请重新打开块菜单", true);
     }
 
-    async function perform(kind: "capture" | "before" | "after") {
-      if (busy || !same()) return stale();
+    let used = false;
+    const perform = async (kind: "capture" | "before" | "after") => {
+      if (used || busy || !same()) return stale();
+      used = true;
       busy = "move";
       host.refresh();
       let submitted = false;
+      let notifySuccess = true;
       const uncertain = () => report("移动结果未确认，标记已清除，请先检查原位置和目标位置", true);
-      const timer = setTimeout(() => {
-        if (submitted || active()) report(kind === "capture" ? "正在核对源块…" : "正在处理块移动…");
-      }, 1000);
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
+        if (kind !== "capture" && previous) {
+          const cross = previous.mark.root !== original.root;
+          const mode = host.options().confirm;
+          if (mode === "always" || (cross && mode === "cross")) {
+            const side = kind === "before" ? "目标块前" : folded ? "折叠章节后" : "目标块后";
+            const question = `将 ${n} 个选中块移到${cross ? "另一文档的" : ""}${side}？`;
+            // Never hold the device lock while the user considers a move.
+            const accepted = await host.confirm(question, activation);
+            if (!same()) return stale();
+            if (!accepted) return;
+          }
+        }
+        timer = setTimeout(() => {
+          if (submitted || active()) report(kind === "capture" ? "正在核对源块…" : "正在处理块移动…");
+        }, 1000);
         await host.store.exclusive(async () => {
           if (!same()) return stale();
           if (kind === "capture") {
@@ -124,13 +155,15 @@ export function actions(host: Controls) {
           if (!previous) return;
           const result = await place(previous.mark, ctx, kind, host.post, () => {
             if (submitted || !same()) return false;
+            notifySuccess = host.options().toast;
             setSource();
             submitted = true;
             return true;
           });
           if (submitted) {
             if (result !== "moved") return uncertain();
-            return report("已将 " + n + " 个选中块移到目标块" + (kind === "before" ? "前" : "后"));
+            if (notifySuccess) report("已将 " + n + " 个选中块移到目标块" + (kind === "before" ? "前" : "后"));
+            return;
           }
           if (!active() || token !== pass() || result === "unavailable") return stale();
           if (result === "target") return report("此处无法移动，已保留标记，请换个位置", true);
@@ -145,11 +178,10 @@ export function actions(host: Controls) {
         busy = undefined;
         if (host.current()) host.refresh();
       }
-    }
+    };
     if (!previous) return [{ label: "标记为移动源", click: () => void perform("capture") }];
     const items: Action[] = [];
     if (!multiple) {
-      const folded = ctx.blocks[0]!.dataset.type === "NodeHeading" && ctx.blocks[0]!.getAttribute("fold") === "1";
       items.push(
         { label: "移动到此块前（" + n + "）", click: () => void perform("before") },
         { label: (folded ? "移动到折叠章节后" : "移动到此块后") + "（" + n + "）", click: () => void perform("after") },
@@ -158,12 +190,17 @@ export function actions(host: Controls) {
     items.push({
       label: multiple ? "取消标记（" + n + "）" : "取消标记",
       click() {
-        if (busy || !same()) return stale();
+        if (used || busy || !same()) return stale();
         setSource();
         report("已取消移动标记");
       },
     }, { label: multiple ? "改为标记所选块" : "改为标记此块", click: () => void perform("capture") });
     return items;
   }
-  return { menu, check, state, clear: () => setSource(), busy: () => busy, passed: () => !!pass() };
+  function repaint() {
+    if (!source) return;
+    pass();
+    if (source) host.showSource(source.mark.ids);
+  }
+  return { menu, check, state, repaint, clear: () => setSource(), busy: () => busy, passed: () => !!pass() };
 }

@@ -19,11 +19,11 @@ class ControlledWorker {
 const source = new File([new Uint8Array(1000)], "clip.1.PNG", { type: "image/png" });
 const chosen = new File([new Uint8Array(800)], "clip.1.avif", { type: "image/avif" });
 
-function setup() {
+function setup(options?: Parameters<typeof connectAutomaticAvif>[2]) {
   const on = vi.fn<(type: string, listener: Listener) => void>();
   const off = vi.fn();
   const host = { showMessage: vi.fn(), hideMessage: vi.fn(), fetchSyncPost: vi.fn() };
-  const close = connectAutomaticAvif({ name: "toolkits", eventBus: { on, off } } as unknown as Plugin, host);
+  const close = connectAutomaticAvif({ name: "toolkits", eventBus: { on, off } } as unknown as Plugin, host, options);
   const [type, listener] = on.mock.calls[0]!;
   expect(type).toBe("before-upload-assets");
 
@@ -84,11 +84,52 @@ it("checks both names and top-level media types without running custom validator
   for (const accept of [".PNG, .AvIf", "image/jpeg", "image/*"]) {
     const answer = emit({ protyle: editor(accept) });
     const worker = ControlledWorker.instances.at(-1)!;
-    expect(worker.postMessage).toHaveBeenCalledWith({ file: source, name: chosen.name, index: 0 });
+    expect(worker.postMessage).toHaveBeenCalledWith({ file: source, name: chosen.name, index: 0, quality: 50, minimumSaving: 10 });
     worker.onmessage({ data: chosen });
     expect((await replacement(answer))[0]).toBe(chosen);
   }
   expect(validate).not.toHaveBeenCalled();
+});
+
+it("snapshots paste settings, skips only below the KiB threshold and counts only hinted skipped images", async () => {
+  const settings = { paste: false, manual: false, q: 33, save: 25, min: 50, notice: "detailed" as const };
+  const { emit, showMessage } = setup(() => settings);
+  expect(emit()).toBeUndefined();
+  expect(showMessage).not.toHaveBeenCalled();
+  settings.paste = true;
+  expect(emit()).toBeUndefined();
+  expect(ControlledWorker.instances).toHaveLength(0);
+  expect(showMessage).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/小于 50 KiB.*跳过/), 3000, "info", undefined);
+  const exact = new File([new Uint8Array(50 * 1024)], "exact.png");
+  const files = [source, new File(["note"], "a.txt"), exact, exact];
+  const answer = emit({ input: { kind: "files", files } });
+  const worker = ControlledWorker.instances[0]!;
+  Object.assign(settings, { q: 90, save: 0, min: 0, notice: "compact" });
+  worker.onmessage({ data: chosen });
+  expect(worker.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ quality: 33, minimumSaving: 25, index: 3 }));
+  worker.onmessage({ data: "insufficient" });
+  expect(await replacement(answer)).toEqual([files[0], files[1], chosen, exact]);
+  expect(showMessage.mock.lastCall![0]).toMatch(/1\/3 张.*1 张小于 50 KiB.*节省不足 25%/);
+  const next = emit();
+  ControlledWorker.instances[1]!.onmessage({ data: chosen });
+  await replacement(next);
+  expect(showMessage.mock.lastCall![0]).toBe("粘贴图片：已选用 AVIF 1 张");
+});
+
+it("silences successful pastes in exceptions-only mode and preserves warnings and partial results", async () => {
+  const settings = { paste: true, manual: false, q: 65, save: 0, min: 50, notice: "errors" as const };
+  const { emit, showMessage } = setup(() => settings);
+  expect(emit()).toBeUndefined();
+  settings.min = 0;
+  const answer = emit();
+  ControlledWorker.instances[0]!.onmessage({ data: chosen });
+  await replacement(answer);
+  expect(showMessage).not.toHaveBeenCalled();
+  const partial = emit({ input: { kind: "files", files: [source, source, source] } });
+  for (const data of [chosen, "insufficient", "failed"]) ControlledWorker.instances[1]!.onmessage({ data });
+  await replacement(partial);
+  expect(showMessage).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/1\/3 张.*体积未减小.*转换失败/), 5000, "error", undefined);
 });
 
 it("claims once, preserves order and original objects for failures and duplicate names", async () => {

@@ -1,4 +1,4 @@
-import type { Outcome } from "./selection";
+import { defaults, type Outcome } from "./selection";
 
 export interface Notice {
   text: string;
@@ -22,12 +22,12 @@ export function savings(before: number, after: number) {
 // source counts independently of the name and MIME type.
 const imageSuffix = /\.(?:apng|ico|cur|jpe?g|jpe|jfif|pjp|pjpeg|png|gif|webp|bmp|svg|avif|tiff?|heic|heif)$/i;
 
-export function pasteNotice(files: File[], results: (Outcome | undefined)[]): Notice | undefined {
+export function pasteNotice(files: File[], results: (Outcome | undefined)[], options = defaults): Notice | undefined {
   let before = 0, after = 0, total = 0, converted = 0;
-  const reasons = { unsupported: 0, insufficient: 0, timeout: 0, failed: 0 };
+  const reasons = { unsupported: 0, skipped: 0, insufficient: 0, timeout: 0, failed: 0 };
   files.forEach((file, i) => {
     const result = results[i];
-    if ((!result || result === "unknown" || result === "timeout" || result === "unavailable") &&
+    if ((!result || result === "unknown" || result === "skipped" || result === "timeout" || result === "unavailable") &&
         !file.type.startsWith("image/") && !imageSuffix.test(file.name)) return;
     total++;
     before += file.size;
@@ -41,9 +41,15 @@ export function pasteNotice(files: File[], results: (Outcome | undefined)[]): No
     }
   });
   if (!total) return;
+  if (options.notice === "errors" && (converted === total || reasons.skipped === total)) return;
+  if (converted === total && options.notice === "compact") {
+    return { text: "粘贴图片：已选用 AVIF " + converted + " 张" };
+  }
   const details = [];
   const count = (n: number) => total === 1 ? "" : n + " 张";
-  if (reasons.insufficient) details.push(count(reasons.insufficient) + "节省不足 10%");
+  if (reasons.skipped) details.push(count(reasons.skipped) + "小于 " + options.min + " KiB，已跳过");
+  if (reasons.insufficient) details.push(count(reasons.insufficient) +
+    (options.save === 0 ? "体积未减小" : "节省不足 " + options.save + "%"));
   if (reasons.unsupported) details.push(count(reasons.unsupported) + "不支持转换");
   if (reasons.timeout) details.push(count(reasons.timeout) + "超时");
   if (reasons.failed) details.push(count(reasons.failed) + "转换失败");

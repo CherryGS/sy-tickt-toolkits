@@ -1,5 +1,14 @@
 import { markerName } from "./address";
-import { Preferences, type Storage } from "./preferences";
+import { Preferences, type Choice, type Storage, type Treatment } from "./preferences";
+
+export interface NightOptions {
+  mode: Treatment;
+  level: number;
+  zoom: boolean;
+}
+
+const defaults: NightOptions = { mode: "invert", level: 70, zoom: true };
+const labels = { default: "跟随默认", invert: "反色", dim: "降低亮度" };
 
 const note = ".protyle-wysiwyg .img img, .protyle-wysiwyg img.av__cellassetimg, " +
   ".protyle-wysiwyg .av__celltext--rich img, .protyle-preview .b3-typography img";
@@ -14,7 +23,8 @@ export class NightImages {
   private markers = new Map<string, string | undefined>();
   private includeViewer = true;
 
-  constructor(storage: Storage, private readonly writable: () => boolean) {
+  constructor(storage: Storage, private readonly writable: () => boolean,
+    private readonly options: () => NightOptions = () => defaults) {
     this.preferences = new Preferences(storage, () => this.render());
     // SiYuan serializes editor HTML and includes plugin stylesheets in
     // exports. Keep this window's rules in a separate screen-only sheet.
@@ -40,15 +50,19 @@ export class NightImages {
     const sources = new Map<string, string | undefined>();
     const rules: string[] = [];
     if (this.dark) {
-      const scope = this.includeViewer ? `${note}, ${viewer}` : note;
+      const { mode, level, zoom } = this.options();
+      const scope = zoom && this.includeViewer ? `${note}, ${viewer}` : note;
+      const eligible = `:is(${scope})${exclude}`;
       for (const image of document.images) {
         const src = image.getAttribute("src");
-        if (!src || sources.has(src)) continue;
+        if (!src || sources.has(src) || !image.matches(eligible)) continue;
         const marker = this.markers.has(src) ? this.markers.get(src) : markerName(src, location.origin);
         sources.set(src, marker);
         if (!marker) continue;
-        const filter = this.preferences.isDimmed(marker) ? "brightness(70%)" : "invert(100%)";
-        rules.push(`:is(${scope})${exclude}[src="${CSS.escape(src)}"] { filter: ${filter} !important; }`);
+        const choice = this.preferences.choice(marker);
+        const treatment = choice === "default" ? mode : choice;
+        const filter = treatment === "dim" ? `brightness(${level}%)` : "invert(100%)";
+        rules.push(`${eligible}[src="${CSS.escape(src)}"] { filter: ${filter} !important; }`);
       }
     }
     this.markers = sources;
@@ -57,21 +71,26 @@ export class NightImages {
   }
 
   action(image: HTMLImageElement | null) {
-    void this.preferences.readIfNeeded();
     if (!image) return;
     const src = image.getAttribute("src");
     const marker = src && markerName(src, location.origin);
-    if (!marker || !this.preferences.available(marker)) return;
-    const dim = !this.preferences.isDimmed(marker);
+    if (!marker) return;
     const current = () => this.dark && this.writable() && image.isConnected && image.matches(noteImage)
       && src === image.getAttribute("src");
     if (!current()) return;
+    void this.preferences.readIfNeeded(marker);
+    const selected = this.preferences.choice(marker);
+    if (!this.preferences.available(marker)) return;
     return {
-      label: dim ? "降低亮度" : "恢复反色",
+      label: `夜间图片滤镜（${labels[selected]}）`,
       current,
-      apply: () => {
-        if (current()) void this.preferences.set(marker, dim);
-      },
+      choices: (Object.keys(labels) as Choice[]).map(choice => ({
+        label: labels[choice],
+        checked: choice === selected,
+        apply: () => {
+          if (current()) void this.preferences.set(marker, choice);
+        },
+      })),
     };
   }
 

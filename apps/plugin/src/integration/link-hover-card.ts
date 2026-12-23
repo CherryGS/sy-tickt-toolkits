@@ -1,5 +1,5 @@
 import type { IEventBusMap, Plugin } from "siyuan";
-import { Hover, type Link, type Request } from "../tools/link-hover-card";
+import { Hover, type HoverOptions, type Link, type Request } from "../tools/link-hover-card";
 
 type Post = typeof import("siyuan").fetchSyncPost;
 
@@ -64,8 +64,8 @@ function describe(element: Element, event: MouseEvent, dismiss: () => void): Lin
   };
 }
 
-export function connectLinkHoverCard(plugin: Plugin, post: Post) {
-  const hover = new Hover(forward(post));
+export function connectLinkHoverCard(plugin: Plugin, post: Post, getOptions?: () => HoverOptions) {
+  const hover = new Hover(forward(post), getOptions?.());
   const listeners = new AbortController();
   const options = { capture: true, signal: listeners.signal };
   function tooltip({ detail }: CustomEvent<IEventBusMap["before-show-tooltip"]>) {
@@ -78,7 +78,7 @@ export function connectLinkHoverCard(plugin: Plugin, post: Post) {
     if (!(event.target instanceof Element) || event.buttons) return;
     const link = noteLink(event.target);
     if (link && event.relatedTarget instanceof Node && link.contains(event.relatedTarget)) return;
-    hover.enter(event.target, link && describe(link, event, hover.dismiss));
+    hover.enter(event.target, link && describe(link, event, hover.dismiss), event);
   }, options);
   document.addEventListener("mouseout", event => {
     if (hover.inside(event.target) && !hover.inside(event.relatedTarget)) hover.leave();
@@ -86,6 +86,7 @@ export function connectLinkHoverCard(plugin: Plugin, post: Post) {
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") hover.dismiss();
   }, options);
+  document.addEventListener("keyup", event => hover.release(event.key), options);
   for (const action of ["mousedown", "click", "contextmenu", "beforeinput", "scroll"]) {
     document.addEventListener(action, event => {
       if (!hover.inCard(event.target)) hover.dismiss();
@@ -100,5 +101,9 @@ export function connectLinkHoverCard(plugin: Plugin, post: Post) {
     hover.close();
   }
   window.addEventListener("pagehide", close, options);
-  return close;
+  return Object.assign(close, {
+    refresh() {
+      if (!listeners.signal.aborted) hover.refresh(getOptions?.());
+    },
+  });
 }

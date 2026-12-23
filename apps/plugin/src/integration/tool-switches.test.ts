@@ -67,13 +67,15 @@ function fixture(mobile = false) {
   }
   const plugin = { name: "test", setting: undefined as Setting | undefined, saveData };
   const showMessage = vi.fn();
+  let confirm = () => {};
   const tools = connectTools(plugin as unknown as SiYuan.Plugin, {
     getFrontend: () => mobile ? "mobile" : "desktop", getBackend: () => mobile ? "android" : "linux",
     Setting, fetchSyncPost, showMessage,
+    confirm: (_title: string, _message: string, yes: () => void) => { confirm = yes; },
   } as unknown as typeof SiYuan);
   const open = async () => { plugin.setting!.open(); await tick(); };
   const input = (id: keyof typeof defaults) => document.querySelector<HTMLInputElement>('[name="' + id + '"]')!;
-  return { tools, plugin, state, read, saveData, open, input, showMessage, writes, config };
+  return { tools, plugin, state, read, saveData, open, input, showMessage, writes, config, confirm: () => confirm() };
 }
 
 afterEach(() => {
@@ -91,7 +93,7 @@ it("waits for preferences and layout, then connects only changed adapters throug
   await f.tools.layoutReady();
   await f.tools.refresh();
   await f.open();
-  const inputs = document.querySelectorAll<HTMLInputElement>(".b3-switch");
+  const inputs = document.querySelectorAll<HTMLInputElement>("header .b3-switch");
   expect(inputs).toHaveLength(6);
   expect([...inputs].every(i => i.checked && i.labels?.length)).toBe(true);
   expect(f.saveData).not.toHaveBeenCalled();
@@ -210,4 +212,123 @@ it("honors mobile receipts across disable and reactivation and waits for readabl
   await f.tools.refresh();
   await f.tools.refresh();
   expect(f.writes).toHaveLength(2);
+});
+
+const find = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(".tt-settings " + selector)!;
+const key = (name: string) => find<HTMLInputElement>('[data-key="' + name + '"]');
+const go = (name: string) => find('nav [data-page="' + name + '"]').click();
+
+it("searches, previews without writing, and applies one fresh edit over synced options and unknown fields", async () => {
+  const f = fixture();
+  f.state.choices = defaults;
+  await f.open();
+  const search = find<HTMLInputElement>('input[type="search"]');
+  search.value = "反色";
+  search.dispatchEvent(new Event("input"));
+  search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(find("nav [aria-current]").dataset.page).toBe("night");
+  expect(find(".tt-after svg").style.filter).toBe("invert(1)");
+  find('[data-key=sample] [data-value=dim]').click();
+  expect(find(".tt-after svg").style.filter).toBe("brightness(70%)");
+  const level = key("level");
+  level.value = "65";
+  level.dispatchEvent(new Event("input"));
+  expect(find(".tt-after svg").style.filter).toBe("brightness(65%)");
+  expect(f.saveData).not.toHaveBeenCalled();
+  const other = { future: 2, ...defaults, "coded-tag-display": false };
+  const options = { avif: { q: 85 }, night: { future: "ok", zoom: false }, future: [3] };
+  f.state.choices = { ...other, options };
+  level.dispatchEvent(new Event("change"));
+  await tick();
+  expect(f.state.choices).toEqual({ ...other, options: { ...options, night: { ...options.night, level: 65 } } });
+  expect(key("zoom").checked).toBe(false);
+  expect(key("q").value).toBe("85");
+  expect(find("nav [aria-current]").dataset.page).toBe("night");
+  expect(find('nav [data-page=tags] small').textContent).toBe("已关闭");
+  expect(find(".tt-pane h2 small").textContent).toContain("5 / 6");
+  expect(connectNightImages).toHaveBeenCalledOnce();
+  expect(vi.mocked(connectNightImages).mock.calls[0]![2]!()).toEqual({ mode: "invert", level: 65, zoom: false });
+  expect(vi.mocked(connectAutomaticAvif).mock.calls[0]![2]!().q).toBe(85);
+  f.tools.close();
+});
+
+it("confirms a scoped reset, preserves activation and ignores stale confirmations", async () => {
+  const f = fixture();
+  const options = { links: { git: false }, night: { mode: "dim", level: 10, extra: 4 } };
+  f.state.choices = { ...defaults, options };
+  await f.open();
+  find('.tt-grid [data-page=night]').click();
+  find(".tt-reset").click();
+  expect(f.saveData).not.toHaveBeenCalled();
+  go("links");
+  f.confirm();
+  expect(f.saveData).not.toHaveBeenCalled();
+  go("night");
+  find(".tt-reset").click();
+  f.confirm();
+  await tick();
+  expect(f.state.choices).toEqual({ ...defaults, options: {
+    links: options.links, night: { mode: "invert", level: 70, zoom: true, extra: 4 },
+  } });
+  expect(key("level").value).toBe("70");
+  go("memo");
+  const draft = find<HTMLInputElement>("form input");
+  draft.value = "/draft";
+  draft.dispatchEvent(new Event("input"));
+  go("general");
+  go("memo");
+  expect(draft.value).toBe("/draft");
+  find(".tt-reset").click();
+  f.confirm();
+  expect(draft.value).toBe("/notes");
+  expect(f.saveData).toHaveBeenCalledOnce();
+  go("avif");
+  find(".tt-reset").click();
+  f.tools.close();
+  f.confirm();
+  expect(f.saveData).toHaveBeenCalledOnce();
+});
+
+it("refreshes only changed tools, avoids duplicate delivery and restores controls on failed save", async () => {
+  const night = vi.fn();
+  const links = vi.fn();
+  vi.mocked(connectNightImages).mockReturnValueOnce(Object.assign(vi.fn(), { refresh: night }));
+  vi.mocked(connectLinkHoverCard).mockReturnValueOnce(Object.assign(vi.fn(), { refresh: links }));
+  const f = fixture();
+  await f.open();
+  go("links");
+  f.state.choices = { ...defaults, options: { links: { ttl: 0, git: false, trigger: "alt" } } };
+  await f.tools.refresh();
+  await f.tools.refresh();
+  expect(links).toHaveBeenCalledOnce();
+  expect(night).not.toHaveBeenCalled();
+  expect(key("git").checked).toBe(false);
+  expect(key("ttl").value).toBe("0");
+  expect(key("trigger").value).toBe("alt");
+  f.saveData.mockResolvedValueOnce({ code: 1 });
+  key("git").click();
+  await tick();
+  expect(key("git").checked).toBe(false);
+  expect(links).toHaveBeenCalledOnce();
+  key("git").click();
+  await tick();
+  expect(links).toHaveBeenCalledTimes(2);
+  expect(key("git").checked).toBe(true);
+  f.tools.close();
+});
+
+it("does not overwrite malformed options, even after a previous valid read", async () => {
+  const f = fixture();
+  await f.open();
+  go("night");
+  for (const options of [null, [], { move: { color: "red" } }, { links: { trigger: "other" } },
+    { night: { zoom: 0 } }, { night: { level: 17 } }, { avif: { min: "50" } }, { avif: { save: 90 } }]) {
+    f.state.choices = { ...defaults, options };
+    await f.tools.refresh();
+    expect(key("zoom").disabled).toBe(true);
+    expect(key("zoom").checked).toBe(true);
+    key("zoom").click();
+  }
+  expect(f.saveData).not.toHaveBeenCalled();
+  f.tools.close();
 });

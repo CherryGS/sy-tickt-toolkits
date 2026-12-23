@@ -3,12 +3,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import type * as SiYuan from "siyuan";
 import { connectBlockMove } from "./index";
 import { runDesktop } from "./runtime";
+import { capture, place, type Mark, type MoveOptions } from "../../tools/marked-block-move";
 
+vi.mock("../../tools/marked-block-move/engine", () => ({ capture: vi.fn(), place: vi.fn() }));
 const sy = {
   Constants: { SIYUAN_VERSION: "3.9.0" },
   getFrontend: vi.fn(() => "desktop"),
   getBackend: vi.fn(() => "windows"),
   showMessage: vi.fn(),
+  confirm: vi.fn<typeof SiYuan.confirm>(),
 };
 vi.mock("./device", () => ({
   deviceStore() {
@@ -36,8 +39,8 @@ function setup() {
     await Promise.resolve();
     return row;
   }
-  return { items, config, plugin, open, connect: () =>
-    connectBlockMove(plugin as unknown as SiYuan.Plugin, sy as unknown as typeof SiYuan) };
+  return { items, config, plugin, open, connect: (options?: () => MoveOptions, settings?: () => void) =>
+    connectBlockMove(plugin as unknown as SiYuan.Plugin, sy as unknown as typeof SiYuan, options, settings) };
 }
 
 afterEach(() => {
@@ -62,6 +65,56 @@ it("never attaches on browsers, other platforms or read-only sessions", () => {
   expect(f.items).toHaveLength(0);
   expect(f.plugin.eventBus.on).not.toHaveBeenCalled();
   expect(runDesktop).not.toHaveBeenCalled();
+});
+
+it.runIf(process.platform === "win32")("opens the move page, repaints a live mark and retires native confirmations", async () => {
+  const f = setup();
+  vi.stubGlobal("process", { ...process, versions: { ...process.versions, electron: "44" } });
+  const options: MoveOptions = { mark: true, color: "#e69a26", alpha: 14, confirm: "always", toast: true };
+  const settings = vi.fn();
+  const moves = f.connect(() => options, settings)!;
+  moves.enable(true);
+  const row = await f.open();
+  const element = document.createElement("div");
+  const block = document.createElement("div");
+  block.dataset.type = "NodeParagraph";
+  block.dataset.nodeId = "20261224000000-0000001";
+  element.append(block);
+  document.body.append(element);
+  const protyle = { wysiwyg: { element }, notebookId: "20261224000000-0000002", block: { rootID: "20261224000000-0000003" } };
+  function menu() {
+    const items: { label: string; click(): void }[] = [];
+    const menu = { addItem: (item: typeof items[number]) => items.push(item) };
+    f.plugin.eventBus.on.mock.calls[0]![1]({ detail: { menu, protyle, blockElements: [block] } });
+    return items;
+  }
+  menu()[0]!.click();
+  expect(settings).toHaveBeenCalledOnce();
+  expect(runDesktop).not.toHaveBeenCalled();
+  vi.mocked(runDesktop).mockResolvedValueOnce(undefined);
+  row.querySelector("button")!.click();
+  await vi.waitFor(() => expect(row.textContent).toContain("验证通过"));
+  vi.mocked(capture).mockResolvedValueOnce({ ids: [block.dataset.nodeId], root: protyle.block.rootID } as Mark);
+  menu()[0]!.click();
+  await vi.waitFor(() => expect(document.head.textContent).toContain("#e69a26"));
+  options.mark = false;
+  moves.refresh();
+  expect(document.head.textContent).not.toContain(block.dataset.nodeId);
+  expect(menu()[0]!.label).toContain("移动到此块前");
+  Object.assign(options, { mark: true, color: "#cafeba", alpha: 50 });
+  moves.refresh();
+  expect(document.head.textContent).toContain("#cafeba80");
+  menu()[0]!.click();
+  expect(sy.confirm).toHaveBeenCalledOnce();
+  sy.confirm.mock.calls[0]![3]!({} as SiYuan.Dialog);
+  await vi.waitFor(() => expect(menu()[0]!.label).toContain("移动到此块前"));
+  menu()[1]!.click();
+  moves.close();
+  sy.confirm.mock.calls[1]![2]!();
+  moves.refresh();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(document.head.textContent).not.toContain(block.dataset.nodeId);
+  expect(place).not.toHaveBeenCalled();
 });
 
 it.runIf(process.platform === "win32")("keeps a single check across settings reopen and drops stale completion on unload", async () => {

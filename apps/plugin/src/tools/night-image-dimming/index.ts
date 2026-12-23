@@ -1,2 +1,2 @@
-export { NightImages } from "./display";
-export type { Storage } from "./preferences";
+export { NightImages, type NightOptions } from "./display";
+export type { Records, Storage } from "./preferences";

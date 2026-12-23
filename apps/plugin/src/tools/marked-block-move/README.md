@@ -7,17 +7,23 @@ including nonadjacent selections, and individual list items. A folded
 heading carries its section. Embedded results, database rows, columns
 and ambiguous selections are excluded.
 
-- The [adapter](../../integration/marked-block/index.ts) appends a section
-  to the existing plugin settings and binds the native block menu and toasts.
-  A temporary screen stylesheet highlights selected IDs in editor tabs
-  without adding attributes to serialized block HTML.
+- The [adapter](../../integration/marked-block/index.ts) mounts compatibility
+  verification in the block move settings page. The native block menu can
+  open that page directly. The adapter also binds SiYuan confirmation and
+  toasts. A temporary screen stylesheet highlights selected IDs in editor
+  tabs without adding attributes to serialized block HTML. Call `refresh()`
+  on a preference change to repaint or hide the highlight while retaining
+  the selection.
   Turning off the [workspace switch](../../integration/tool-switches.ts)
   clears the mark, retires old menus and interrupts verification. Keep
   the session alive for submitted move checks and notifications.
   See [adapter tests](../../integration/marked-block/index.test.ts)
   and [action tests](actions.test.ts).
 - [actions.ts](actions.ts) owns the window-local mark, menu states and
-  submission boundary. Never retry an unconfirmed native drop.
+  submission boundary. Optional confirmation precedes taking the device
+  lock and checking the source and target. Cancellation keeps the mark.
+  Choose success feedback at dispatch and always report uncertain outcomes
+  in the live session. Never retry an unconfirmed native drop.
 - [engine.ts](engine.ts) combines [saved and live checks](evidence.ts)
   with [SiYuan gutter gestures](drag.ts). It keeps the host transfer
   payload in memory, including the editor HTML. No personal content is
