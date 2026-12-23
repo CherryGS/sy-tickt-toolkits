@@ -42,7 +42,23 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   }
   let render: (() => void) | undefined;
   let stage: Stage = "prepare";
+  // Style validated IDs outside the editor. Native drag serializes block HTML,
+  // and a reopened tab can render the same selection with entirely new nodes.
+  const marker = document.createElement("style");
+  marker.media = "screen";
+  function showSource(ids: readonly string[]) {
+    marker.remove();
+    if (!ids.length || !current()) return;
+    const blocks = ids.map(id => `[data-node-id="${id}"]`).join(",");
+    marker.textContent = `
+      [data-type="wnd"] .protyle-content > .protyle-wysiwyg > :is(${blocks}),
+      [data-type="wnd"] .protyle-content > .protyle-wysiwyg [data-type="NodeList"] > :is(${blocks}) {
+        box-shadow: -3px 0 #e69a26, inset 0 0 0 100vmax rgb(230 154 38 / 14%);
+      }`;
+    document.head.append(marker);
+  }
   const tool = actions({
+    showSource,
     current: () => current() && writable(), store, key: () => environment(sy).key,
     post: api(sy, current), notify, settings: () => { if (current()) plugin.openSetting(); },
     refresh: () => render?.(),
@@ -102,8 +118,12 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     for (const item of tool.menu(ctx)) detail.menu.addItem(item);
   }
   plugin.eventBus.on("click-blockicon", open);
+  const recheck = () => { if (marker.isConnected) tool.passed(); };
+  window.addEventListener("focus", recheck);
   return () => {
     abort.abort();
+    window.removeEventListener("focus", recheck);
+    marker.remove();
     render = undefined;
     plugin.eventBus.off("click-blockicon", open);
   };

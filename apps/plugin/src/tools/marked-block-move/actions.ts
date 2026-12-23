@@ -8,6 +8,7 @@ export interface Controls {
   current(): boolean;
   post: Post;
   notify(text: string, error?: boolean): void;
+  showSource(ids: readonly string[]): void;
   refresh(): void;
   settings(): void;
   check(key: string): Promise<void>;
@@ -18,14 +19,22 @@ export type Action = { label: string; click?: () => void; disabled?: boolean };
 export function actions(host: Controls) {
   let source: { mark: Mark; pass: string } | undefined;
   let busy: "verify" | "move" | undefined;
-  const pass = () => currentPass(host.store, host.key());
+  function setSource(next?: typeof source) {
+    if (source === next) return;
+    source = next;
+    host.showSource(next?.mark.ids ?? []);
+  }
+  function pass() {
+    const token = currentPass(host.store, host.key());
+    if (source && source.pass !== token) setSource();
+    return token;
+  }
   const report = (text: string, error = false) => {
     if (host.current()) host.notify(text, error);
   };
 
   function state() {
     const token = pass();
-    if (source && source.pass !== token) source = undefined;
     if (busy === "verify") return "正在验证，请稍候…";
     if (!host.key()) return "无法确认桌面与内核版本，块移动已停用";
     if (token) return "验证通过，可在块菜单中标记移动源";
@@ -43,7 +52,7 @@ export function actions(host: Controls) {
     busy = "verify";
     host.refresh();
     try {
-      await verify(host.store, host.key, host.check, host.current, () => { source = undefined; });
+      await verify(host.store, host.key, host.check, host.current, () => setSource());
       report("块移动验证通过，请在块菜单中标记移动源");
     } catch (e) {
       report("块移动验证未通过。" + (e instanceof Error ? e.message : "请稍后重试"), true);
@@ -58,7 +67,6 @@ export function actions(host: Controls) {
     let original;
     try { original = identify(ctx); } catch { return []; }
     const token = pass();
-    if (source && source.pass !== token) source = undefined;
     if (busy === "move") return [{ label: "正在处理块移动…", disabled: true }];
     if (busy || !token) return [{ label: busy ? "块移动验证中…" : "块移动需验证…", click: host.settings }];
     const previous = source;
@@ -74,7 +82,7 @@ export function actions(host: Controls) {
     };
     function stale() {
       if (!pass()) {
-        source = undefined;
+        setSource();
         report("块移动需重新验证，验证通过后请重新标记", true);
       } else report("菜单已过期，请重新打开块菜单", true);
     }
@@ -93,7 +101,7 @@ export function actions(host: Controls) {
             try {
               const mark = await capture(ctx, host.post);
               if (!same()) return stale();
-              source = { mark, pass: token };
+              setSource({ mark, pass: token });
               const extra = (mark.folded ? "，折叠内容将一起移动" : "") + (mark.nested ? "，子项将一起移动" : "");
               report((previous ? "已改为标记 " : "已标记 ") + mark.ids.length + " 个选中块" + extra + "，请在目标块菜单中选择位置");
             } catch {
@@ -105,7 +113,7 @@ export function actions(host: Controls) {
           if (!previous) return;
           const result = await place(previous.mark, ctx, kind, host.post, () => {
             if (submitted || !same()) return false;
-            source = undefined;
+            setSource();
             submitted = true;
             return true;
           });
@@ -115,7 +123,7 @@ export function actions(host: Controls) {
           }
           if (token !== pass() || result === "unavailable") return stale();
           if (result === "target") return report("此处无法移动，已保留标记，请换个位置", true);
-          source = undefined;
+          setSource();
           report("源块已变化或无法核实，请重新标记", true);
         });
       } catch {
@@ -140,7 +148,7 @@ export function actions(host: Controls) {
       label: multiple ? "取消标记（" + n + "）" : "取消标记",
       click() {
         if (busy || !same()) return stale();
-        source = undefined;
+        setSource();
         report("已取消移动标记");
       },
     }, { label: multiple ? "改为标记所选块" : "改为标记此块", click: () => void perform("capture") });

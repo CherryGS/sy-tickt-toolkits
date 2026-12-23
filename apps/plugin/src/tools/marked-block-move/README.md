@@ -9,6 +9,8 @@ and ambiguous selections are excluded.
 
 - The [adapter](../../integration/marked-block/index.ts) appends a section
   to the existing plugin settings and binds the native block menu and toasts.
+  A temporary screen stylesheet highlights selected IDs in editor tabs
+  without adding attributes to serialized block HTML.
   The shorthand form remains independently owned.
 - [actions.ts](actions.ts) owns the window-local mark, menu states and
   submission boundary. Never retry an unconfirmed native drop.
