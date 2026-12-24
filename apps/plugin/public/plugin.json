@@ -1,6 +1,7 @@
 {
   "name": "sy-tickt-toolkits",
   "author": "TickT",
+  "url": "https://github.com/CherryGS/sy-tickt-toolkits",
   "version": "0.1.0",
   "minAppVersion": "3.9.0",
   "backends": ["all"],
