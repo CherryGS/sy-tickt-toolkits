@@ -1,6 +1,6 @@
 import type { Post } from "./engine";
 
-export type Block = { id: string, type: string, content: string, children: Block[] };
+export type Block = { id: string, type: string, content: string, children: Block[], avID?: string };
 export type Note = { id: string, path: string, blocks: Block[] };
 export type Reference = { root: string, block: string, target: string };
 
@@ -16,6 +16,7 @@ export async function children(post: Post, id: string, depth = 0): Promise<Block
   const rows = await post("/api/block/getChildBlocks", { id });
   return Promise.all(rows.map(async (row: any) => ({
     id: validID(row.id), type: row.type, content: row.content,
+    avID: row.type === "av" ? row.markdown?.match(/\sdata-av-id="([^"]+)"/)?.[1] : undefined,
     children: ["l", "i"].includes(row.type) ? await children(post, row.id, depth + 1) : [],
   })));
 }
@@ -27,6 +28,7 @@ function match(actual: Block[], expected: Block[], root: string, roots: Map<stri
     if (roots.has(block.id) || block.type !== want.type ||
         (block.id !== want.id && !(want.type === "l" && want.id === ""))) return false;
     if (["p", "h"].includes(want.type) && block.content !== want.content) return false;
+    if (want.type === "av" && (!want.avID || block.avID !== want.avID)) return false;
     roots.set(block.id, root);
     return match(block.children, want.children, root, roots);
   });

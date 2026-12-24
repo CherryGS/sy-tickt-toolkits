@@ -275,7 +275,7 @@ it("retains a valid mark on refusal, clears a stale one and ignores late revisio
   expect(f.menu()[0]?.label).toBe("标记为移动源");
 });
 
-it("does not append from another source document or add to a list item", async () => {
+it("does not append across documents or mix a paragraph with a list item", async () => {
   const f = setup();
   await f.click();
   f.protyle.block.rootID = "20261224000000-0000009";
@@ -286,4 +286,32 @@ it("does not append from another source document or add to a list item", async (
   await f.click(3);
   expect(f.menu()[0]?.label).toBe("从移动源移除");
   expect(f.menu(1, 2).map(x => x.label)).not.toContain("追加到移动源");
+});
+
+it("offers item revisions and omits list-flattening placements without hiding cancellation", async () => {
+  const f = setup();
+  const list = document.createElement("div");
+  list.dataset.type = "NodeList";
+  list.dataset.nodeId = "20261224000000-0000006";
+  f.protyle.wysiwyg.element.append(list);
+  const parent = f.blocks[0]!, child = f.blocks[1]!, other = f.blocks[2]!;
+  list.append(parent, other);
+  const sublist = list.cloneNode() as HTMLElement;
+  sublist.dataset.nodeId = "20261224000000-0000007";
+  parent.append(sublist);
+  sublist.append(child);
+  for (const node of f.blocks) node.dataset.type = "NodeListItem";
+  const mark = { root: f.protyle.block.rootID, notebook: f.protyle.notebookId, ids: [parent.dataset.nodeId!], item: true };
+  vi.mocked(capture).mockResolvedValueOnce(mark as Mark);
+  await f.click();
+  expect(f.menu(1, 2).map(x => x.label)).toContain("追加到移动源");
+  vi.mocked(revise).mockResolvedValueOnce({ ...mark, ids: [child.dataset.nodeId!] } as Mark);
+  const add = f.menu(1, 1).findIndex(x => x.label === "追加到移动源");
+  await f.click(add, 1, 1);
+  expect(f.showSource).toHaveBeenLastCalledWith([child.dataset.nodeId]);
+  expect(f.notify.mock.lastCall?.[0]).toContain("已替换重叠的列表标记");
+  vi.mocked(capture).mockResolvedValueOnce({ ...mark, ids: [list.dataset.nodeId!], item: false, nested: true } as Mark);
+  f.blocks[0] = list;
+  await f.click(f.menu().findIndex(x => x.label === "改为标记此块"));
+  expect(f.menu(1, 1).map(x => x.label)).toEqual(["追加到移动源", "取消标记", "改为标记此块"]);
 });

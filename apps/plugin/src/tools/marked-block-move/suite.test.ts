@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { saved, type Block } from "./suite-evidence";
+import { saved, type Block, type Note } from "./suite-evidence";
 import { runSuite } from "./suite";
 import { capture, place, type Mark } from "./engine";
 
@@ -14,7 +14,7 @@ function evidence() {
   const child = block(2, "p", "Nested");
   const item = block(3, "i", "Nested", [child]);
   const list = block(4, "l", "Nested", [item]);
-  const note = { path: "/Target", id: id(5), blocks: [anchor, { ...list, id: "" }] };
+  const note: Note = { path: "/Target", id: id(5), blocks: [anchor, { ...list, id: "" }] };
   const ref = { root: id(6), block: id(7), target: child.id };
   const rows = [anchor, child, item, list].map(b => ({ id: b.id, root_id: note.id }));
   const links = [{ block_id: ref.block, def_block_id: ref.target }];
@@ -46,6 +46,38 @@ it("accepts a new containing list only around the original ordered subtree in th
   f.rows[1]!.root_id = id(9);
   expect(await f.check()).toBe(false);
   f.rows[1] = f.rows[0]!;
+  expect(await f.check()).toBe(false);
+});
+
+it("requires the saved database ID on the original block even if rendered content changes", async () => {
+  const f = evidence();
+  const database = { ...block(8, "av", ""), avID: id(9) };
+  f.note.blocks.push(database);
+  f.rows.push({ id: database.id, root_id: f.note.id });
+  const row = { ...database, content: "Updated rows", markdown: `<div data-av-id="${database.avID}"></div>` };
+  f.tree[f.note.id]!.push(row);
+  expect(await f.check()).toBe(true);
+  row.markdown = `<div data-av-id="${id(10)}"></div>`;
+  expect(await f.check()).toBe(false);
+  row.markdown = "";
+  expect(await f.check()).toBe(false);
+});
+
+it("requires original list IDs and the exact order of sibling items", async () => {
+  const f = evidence();
+  const list = f.note.blocks[1]!;
+  list.id = id(4);
+  const paragraph = block(8, "p", "Second");
+  const second = block(9, "i", "Second", [paragraph]);
+  list.children = [f.item, second];
+  f.tree[list.id] = [f.item, second];
+  f.tree[second.id] = [paragraph];
+  f.rows.push(...[second, paragraph].map(b => ({ id: b.id, root_id: f.note.id })));
+  expect(await f.check()).toBe(true);
+  f.tree[list.id]!.reverse();
+  expect(await f.check()).toBe(false);
+  f.tree[list.id]!.reverse();
+  list.id = id(10);
   expect(await f.check()).toBe(false);
 });
 

@@ -18,6 +18,11 @@ const labels: Record<Stage, string> = {
   Incremental: "追加、移除并跨文档移动选中块",
   Folded: "移动折叠标题及其内容",
   Nested: "移动含子项的列表项",
+  Database: "移动数据库块并核对绑定",
+  List: "移动整张列表",
+  Sublist: "移动嵌套列表",
+  Branches: "跨父项移动到已有列表",
+  Levels: "跨层级移动列表项并生成新列表",
   finish: "关闭桌面并清理临时文件",
 };
 const stages = Object.keys(labels);
@@ -64,7 +69,7 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
     const blocks = ids.map(id => `[data-node-id="${id}"]`).join(",");
     marker.textContent = `
       [data-type="wnd"] .protyle-content > .protyle-wysiwyg > :is(${blocks}),
-      [data-type="wnd"] .protyle-content > .protyle-wysiwyg [data-type="NodeList"] > :is(${blocks}) {
+      [data-type="wnd"] .protyle-content > .protyle-wysiwyg :is([data-type="NodeList"], [data-type="NodeListItem"]) > :is(${blocks}) {
         box-shadow: -3px 0 ${color}, inset 0 0 0 100vmax ${fill};
       }`;
     document.head.append(marker);

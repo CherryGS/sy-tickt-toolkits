@@ -25,6 +25,17 @@ function finish(element: HTMLElement, transfer: DataTransfer) {
   }
 }
 
+function project(selection: HTMLElement[], blocks: HTMLElement[]) {
+  const prior = new Set(selection);
+  const projected = new Set(blocks);
+  for (const node of prior) if (!projected.has(node)) node.classList.remove(selected);
+  for (const node of projected) if (!prior.has(node)) node.classList.add(selected);
+  return () => {
+    for (const node of projected) if (!prior.has(node)) node.classList.remove(selected);
+    for (const node of prior) node.classList.add(selected);
+  };
+}
+
 export function start({ protyle, blocks }: Context, ids: string[], menuBlocks: HTMLElement[]) {
   const editor: HTMLElement = protyle.wysiwyg.element;
   const gutter: HTMLElement = protyle.gutter.element;
@@ -54,11 +65,8 @@ export function start({ protyle, blocks }: Context, ids: string[], menuBlocks: H
   }
   // SiYuan serializes the editor's selection on dragstart. Project only
   // during this synchronous gesture, without changing the user's selection.
-  const prior = new Set(selection);
-  const projected = new Set(blocks);
+  const restore = project(selection, blocks);
   try {
-    for (const node of prior) if (!projected.has(node)) node.classList.remove(selected);
-    for (const node of projected) if (!prior.has(node)) node.classList.add(selected);
     const started = dispatch(handle, "dragstart", transfer);
     const types = Array.from(transfer.types);
     const key = types.find(type => type.startsWith(gutterType));
@@ -73,14 +81,13 @@ export function start({ protyle, blocks }: Context, ids: string[], menuBlocks: H
     const data = JSON.parse(value);
     if (data.version !== 1 || data.rootID !== protyle.block.rootID || data.notebookID !== protyle.notebookId ||
       data.html !== editor.innerHTML) throw new Error("Unexpected gutter snapshot");
-    return { key, value, path };
+    return { key, value, path, ids };
   } finally {
     try {
       finish(handle, transfer);
     } finally {
       temporary?.remove();
-      for (const node of projected) if (!prior.has(node)) node.classList.remove(selected);
-      for (const node of prior) node.classList.add(selected);
+      restore();
     }
   }
 }
@@ -104,10 +111,24 @@ export function drop(payload: ReturnType<typeof start>, source: HTMLElement | un
   transfer.setData(payload.key, payload.value);
   if (source) window.siyuan.dragElement = source;
   try {
-    dispatch(target, "dragenter", transfer, point);
-    // The first over may only populate the editor's cached target.
-    dispatch(target, "dragover", transfer, point);
-    dispatch(target, "dragover", transfer, point);
+    // The list dragover handler treats the menu's highlighted target as
+    // a dragged source. Show the real local sources only during hit testing.
+    let restore: (() => void) | undefined;
+    if (item) {
+      const ids = new Set(payload.ids);
+      const local = source === editor ? Array.from(editor.querySelectorAll<HTMLElement>("[data-node-id]"))
+        .filter(node => ids.has(node.dataset.nodeId!)) : [];
+      if (source === editor && local.length !== ids.size) return;
+      restore = project(Array.from(editor.querySelectorAll("." + selected)), local);
+    }
+    try {
+      dispatch(target, "dragenter", transfer, point);
+      // The first over may only populate the editor's cached target.
+      dispatch(target, "dragover", transfer, point);
+      dispatch(target, "dragover", transfer, point);
+    } finally {
+      restore?.();
+    }
     const indicated = editor.querySelectorAll(indicator);
     const edges = Array.from(target.classList).filter(name => name.startsWith("dragover__"));
     if (indicated.length !== 1 || indicated[0] !== target || edges.length !== 1 ||

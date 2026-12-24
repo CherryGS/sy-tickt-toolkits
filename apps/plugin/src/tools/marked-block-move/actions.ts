@@ -1,5 +1,5 @@
 import { capture, place, revise, type Context, type Mark, type Post } from "./engine";
-import { identify, type Selection } from "./evidence";
+import { identify, nonOverlapping, type Selection } from "./evidence";
 import { currentPass, verify, type Store } from "./eligibility";
 
 export interface MoveOptions {
@@ -181,7 +181,9 @@ export function actions(host: Controls) {
               const verb = kind === "add" ? "追加" : "移除";
               return report("无法" + verb + "所选块，已保留原标记", true);
             }
-            return marked(result, kind === "add" ? "已追加，现有 " : "已移除，剩余 ");
+            if (kind === "remove") return marked(result, "已移除，剩余 ");
+            const replaced = previous.mark.ids.some(id => !result.ids.includes(id));
+            return marked(result, replaced ? "已替换重叠的列表标记，现有 " : "已追加，现有 ");
           }
           const result = await place(previous.mark, ctx, kind, host.post, () => {
             if (submitted || !same()) return false;
@@ -213,7 +215,12 @@ export function actions(host: Controls) {
     const sameDocument = original.root === previous.mark.root && original.notebook === previous.mark.notebook;
     const markedIds = new Set(previous.mark.ids);
     const selected = sameDocument && original.ids.every(id => markedIds.has(id));
-    if (!multiple && !selected) {
+    const type = ctx.blocks[0]!.dataset.type;
+    const item = type === "NodeListItem";
+    const list = type === "NodeList";
+    const listSource = previous.mark.nested || previous.mark.item;
+    const wholeListTarget = list && (listSource || ctx.blocks[0]!.parentElement !== ctx.protyle.wysiwyg.element);
+    if (!multiple && !selected && (!item || previous.mark.item) && !wholeListTarget) {
       items.push(
         { label: "移动到此块前（" + n + "）", click: () => void perform("before") },
         { label: (folded ? "移动到折叠章节后" : "移动到此块后") + "（" + n + "）", click: () => void perform("after") },
@@ -221,7 +228,7 @@ export function actions(host: Controls) {
     }
     if (selected) {
       items.push({ label: "从移动源移除", click: () => void perform("remove") });
-    } else if (sameDocument && !previous.mark.item && ctx.blocks[0]!.dataset.type !== "NodeListItem") {
+    } else if (sameDocument && (previous.mark.item === item || nonOverlapping(previous.mark.ids, ctx).size === 0)) {
       items.push({ label: "追加到移动源", click: () => void perform("add") });
     }
     items.push({

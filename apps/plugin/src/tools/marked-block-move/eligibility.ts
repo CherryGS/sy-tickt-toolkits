@@ -10,7 +10,7 @@ export function verificationKey(environment: Environment) {
   const { ui, kernel, frontend, backend, electron } = environment;
   if (!ui || ui !== kernel || frontend !== "desktop" || backend !== "windows" || !electron) return "";
   // Bump the corresponding revision for changes to drag behavior or check coverage.
-  return JSON.stringify([ui, kernel, frontend, backend, electron, "drag-2", "suite-2"]);
+  return JSON.stringify([ui, kernel, frontend, backend, electron, "drag-3", "suite-3"]);
 }
 
 export interface Receipt {

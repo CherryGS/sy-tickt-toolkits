@@ -1,5 +1,5 @@
 import { drop, start } from "./drag";
-import { checkLoaded, destination, evidence, identify, live, readDocument, sourceEditor, type Selection } from "./evidence";
+import { checkLoaded, destination, evidence, identify, live, nonOverlapping, readDocument, sourceEditor, type Selection } from "./evidence";
 
 export type Post = (path: string, body: Record<string, unknown>) => Promise<any>;
 export type Context = { protyle: any, blocks: HTMLElement[] };
@@ -59,15 +59,14 @@ export async function revise(mark: Mark, ctx: Context, kind: "add" | "remove", p
     const candidate = identify(ctx);
     if (candidate.root !== mark.root || candidate.notebook !== mark.notebook) return "invalid";
     if (!complete) return "incomplete";
-    const ids = new Set(mark.ids);
+    const ids = kind === "add" ? nonOverlapping(mark.ids, ctx) : new Set(mark.ids);
     for (const id of candidate.ids) {
       if (kind === "remove") {
         if (!ids.delete(id)) return "invalid";
       } else ids.add(id);
     }
     if (!ids.size) return "empty";
-    if (kind === "add" && ids.size === mark.ids.length) return mark;
-    if (mark.item || ctx.blocks[0]!.dataset.type === "NodeListItem") return "invalid";
+    if (kind === "add" && ids.size === mark.ids.length && mark.ids.every(id => ids.has(id))) return mark;
 
     // Resolve in document order. evidence() checks this exact order and
     // rejects overlapping folded sections against the original snapshot.

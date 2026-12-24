@@ -411,10 +411,10 @@ it("accepts an older rendered timestamp after undo without weakening saved or li
   expect(await revise(mark, src.ctx(4), "add", post)).toBe("source");
 });
 
-it("rejects adding to a list item and allows removing it", async () => {
+it("allows sibling additions and removal but refuses mixed item and paragraph selections", async () => {
   const { src, post } = fixture(list(8, item(3, b) + item(5, d)) + e);
   const itemMark = await capture(src.ctx(3), post);
-  expect(await revise(itemMark, src.ctx(5), "add", post)).toBe("invalid");
+  expect(await revise(itemMark, src.ctx(5), "add", post)).toMatchObject({ ids: [ids[3], ids[5]] });
   expect(await revise(itemMark, src.ctx(7), "add", post)).toBe("invalid");
   expect(await revise(itemMark, src.ctx(3), "remove", post)).toBe("empty");
 });
@@ -425,4 +425,92 @@ it("checks loaded parts even if another source block is outside the current page
   src.ctx(3).blocks[0]!.remove();
   src.ctx(5).blocks[0]!.textContent = "Unsaved";
   expect(await revise(mark, src.ctx(6), "add", post)).toBe("source");
+});
+
+it("supersedes list ancestors or descendants without losing unrelated items or refreshing changed sources", async () => {
+  const tree = list(8, item(3, b + list(9, item(10, c))) + item(11, d));
+  const { src, post, docs } = fixture(tree);
+  const parent = await capture(src.ctx(3), post);
+  const child = await revise(parent, src.ctx(10), "add", post);
+  expect(child).toMatchObject({ ids: [ids[10]] });
+  const batch = await capture(src.ctx(10, 11), post);
+  src.element.querySelectorAll(".protyle-wysiwyg--select").forEach(node => node.classList.remove("protyle-wysiwyg--select"));
+  expect(await revise(batch, src.ctx(3), "add", post)).toMatchObject({ ids: [ids[3], ids[11]] });
+  expect(await revise(batch, src.ctx(8), "add", post)).toMatchObject({ ids: [ids[8]], nested: true });
+  docs[root] = tree.replace(c, paragraph(5, "changed"));
+  expect(await revise(batch, src.ctx(3), "add", post)).toBe("source");
+  await expect(capture(src.ctx(3, 10), post)).rejects.toThrow();
+});
+
+it("preserves order when moving across depths into one new list", async () => {
+  const child = item(10, c), top = item(11, d);
+  const { src, dst, post, docs, state, submit } = fixture(list(8, item(3, b + list(9, child)) + top));
+  const mark = await capture(src.ctx(10, 11), post);
+  state.onDrop.mockImplementation(() => {
+    docs[root] = list(8, item(3, b));
+    docs[other] = list(12, child + top) + e;
+  });
+  expect(await place(mark, dst.ctx(7), "before", post, submit)).toBe("moved");
+  expect(submit).toHaveBeenCalledTimes(1);
+});
+
+it("refuses destinations that would flatten a whole list before dispatch", async () => {
+  const { src, dst, post, submit } = fixture(list(8, item(3, b)), list(9, item(5, d)));
+  const mark = await capture(src.ctx(8), post);
+  expect(await place(mark, dst.ctx(5), "before", post, submit)).toBe("target");
+  expect(await place(mark, dst.ctx(9), "before", post, submit)).toBe("target");
+  expect(submit).not.toHaveBeenCalled();
+});
+
+const database = (key = 8) => block(3, "NodeAttributeView", "", 'data-av-id="' + ids[key] + '"');
+
+it("checks the database binding independently of transient records and refuses inner rows", async () => {
+  const { src, dst, post, submit } = fixture(database() + b);
+  const carrier = src.ctx(3).blocks[0]!;
+  carrier.setAttribute("data-render", "true");
+  carrier.setAttribute("custom-sy-av-view", ids[9]!);
+  carrier.innerHTML = block(5, "NodeAttributeViewRow", "record");
+  await expect(capture(src.ctx(5), post)).rejects.toThrow();
+  const mark = await capture(src.ctx(3), post);
+  carrier.dataset.avId = ids[10]!;
+  expect(await place(mark, dst.ctx(7), "before", post, submit)).toBe("source");
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it("does not claim success for the same carrier ID attached to another database", async () => {
+  vi.useFakeTimers();
+  const { src, dst, post, state, docs, submit } = fixture(database() + b);
+  const mark = await capture(src.ctx(3), post);
+  state.onDrop.mockImplementation(() => { docs[root] = b; docs[other] = database(9) + e; });
+  const result = place(mark, dst.ctx(7), "before", post, submit);
+  await vi.runAllTimersAsync();
+  expect(await result).toBe("uncertain");
+});
+
+it("projects local sources during list hit testing and restores the highlighted target on refusal", async () => {
+  const { src, post, state, submit } = fixture(list(8, item(3, b) + item(5, d) + item(9, e)));
+  const mark = await capture(src.ctx(3), post);
+  const target = src.ctx(9);
+  const selected = "protyle-wysiwyg--select";
+  target.blocks[0]!.classList.add(selected);
+  const observed: string[][] = [];
+  src.element.addEventListener("dragover", () => {
+    observed.push(Array.from(src.element.querySelectorAll<HTMLElement>("." + selected), n => n.dataset.nodeId!));
+  });
+  state.edge = "";
+  expect(await place(mark, target, "before", post, submit)).toBe("target");
+  expect(observed).toEqual([[ids[3]], [ids[3]]]);
+  expect(Array.from(src.element.querySelectorAll("." + selected))).toEqual(target.blocks);
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it("checks each nested ID after undo and still refuses edited descendants", async () => {
+  const subtree = list(8, item(3, b)).replaceAll("data-type=", 'updated="20261221000001" data-type=');
+  const { src, post } = fixture(subtree);
+  const leaf = src.ctx(4).blocks[0]!;
+  leaf.setAttribute("updated", "20261221000000");
+  expect((await capture(src.ctx(8), post)).ids).toEqual([ids[8]]);
+  expect(leaf.getAttribute("updated")).toBe("20261221000000");
+  leaf.textContent = "edited";
+  await expect(capture(src.ctx(8), post)).rejects.toThrow();
 });

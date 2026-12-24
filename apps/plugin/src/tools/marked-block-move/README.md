@@ -3,9 +3,14 @@
 See the [move contract](../../../../../project-doc/design/standard/marked-block-move/summary.md)
 and [interaction contract](../../../../../project-doc/design/webui/marked-block-actions/summary.md).
 The tool accepts top-level paragraphs and headings in document order,
-including nonadjacent selections, and individual list items. A folded
-heading carries its section. Embedded results, database rows, columns
-and ambiguous selections are excluded.
+whole database blocks, ordinary lists and sublists, and item selections
+across parents and depths. A folded heading carries its section.
+Database rows and rendered cells are outside the carrier block's saved
+identity. Check its binding through placement, undo and redo. Reject
+mixed item and non-item sets and list targets that flatten a selected
+container. Adding a list ancestor or descendant retires overlapping marks
+only after full validation. Embedded results, multi-column layouts and
+ambiguous selections are excluded.
 
 - The [adapter](../../integration/marked-block/index.ts) mounts compatibility
   verification in the block move settings page. The native block menu can

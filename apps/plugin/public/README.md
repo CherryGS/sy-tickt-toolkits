@@ -39,12 +39,21 @@ and return to see progress. Each desktop needs its own successful check
 after a version change.
 
 Select blocks and choose **插件 → 块移动 → 标记为移动源** from the block menu.
-To collect more top-level paragraphs or headings in that document, use
+For more blocks from the same document, use
 **追加到移动源**. Ctrl-select a group to add several at once. A mixed group
 adds only new blocks. Select only marked blocks to use **从移动源移除**.
 Removing the last one cancels the mark. Keep the whole set loaded in one
-editor while revising it. A single list item can only travel on its own.
-The final move follows document order, including across documents.
+editor while revising it. The move follows document order, including
+across documents.
+
+Use the gutter of a whole database or list to move it with its original
+ID. Database rows and columns have their own operations. List items can
+come from different parents and depths. Adding a parent replaces its
+marked descendants, and adding a descendant replaces its marked ancestors.
+SiYuan may select a whole sublist when it contains just one item. Check
+the highlight before moving. To keep a list intact, choose a paragraph
+as the destination. Dropping a whole list beside an item could discard
+the list ID and is unavailable.
 
 By default, an amber bar and tint identify each selected source. You can
 change the color and fill opacity or hide the highlight while keeping the selection.

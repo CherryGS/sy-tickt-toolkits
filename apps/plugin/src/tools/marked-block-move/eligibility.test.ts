@@ -20,8 +20,8 @@ it("requires a matching Windows desktop, both SiYuan versions and current revisi
   }
   const store = memory();
   expect(currentPass(store, key)).toBe("previous");
-  for (const mismatch of [key.replaceAll("3.9.0", "3.9.1"), key.replace("drag-2", "drag-1"),
-    key.replace("suite-2", "suite-1"), verificationKey({ ...version, electron: "45" })]) {
+  for (const mismatch of [key.replaceAll("3.9.0", "3.9.1"), key.replace("drag-3", "drag-2"),
+    key.replace("suite-3", "suite-2"), verificationKey({ ...version, electron: "45" })]) {
     expect(currentPass(store, mismatch)).toBe("");
   }
   expect(currentPass({ ...store, read() { throw Error(); } }, key)).toBe("");
