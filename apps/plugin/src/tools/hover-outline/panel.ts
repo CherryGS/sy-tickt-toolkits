@@ -1,0 +1,181 @@
+import { filterHeadings, indexParents, setDepth, type Heading } from "./tree";
+import css from "./panel.css?inline";
+
+export type { Heading };
+export type OutlineOptions = {
+  delay: number;
+  leave: number;
+  width: number;
+  depth: number;
+  remember: boolean;
+  locate: boolean;
+  closeOnJump: boolean;
+};
+
+type Config = {
+  depth: number;
+  folds: Map<string, boolean>;
+  jump: (id: string) => void;
+  pin: (pinned: boolean) => void;
+};
+
+const chevron = '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg>';
+
+export function createPanel(config: Config) {
+  const element = document.createElement("nav");
+  element.className = "tt-outline";
+  element.setAttribute("aria-label", "大纲");
+  element.innerHTML = `
+    <header>
+      <strong>大纲</strong>
+      <select aria-label="展开层级" title="展开层级">
+        <option value="" disabled>自定义</option>
+        <option value="all">全部展开</option>
+      </select>
+      <button type="button" aria-pressed="false" aria-label="固定大纲" title="固定大纲">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10M8 3l-1 9-3 3v1h16v-1l-3-3-1-9M12 16v6"/></svg>
+      </button>
+    </header>
+    <label>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="search" placeholder="搜索标题" aria-label="搜索标题" autocomplete="off" spellcheck="false">
+    </label>
+    <ul></ul>
+    <p role="status" hidden>没有匹配的标题</p>`;
+  const style = document.createElement("style");
+  style.textContent = css;
+  element.prepend(style);
+  const depth = element.querySelector("select")!;
+  const pin = element.querySelector("button")!;
+  const search = element.querySelector("input")!;
+  const list = element.querySelector("ul")!;
+  const empty = element.querySelector("p")!;
+  for (let level = 1; level <= 6; level++) depth.add(new Option(`至 ${level} 级`, String(level)));
+
+  let headings: Heading[] = [];
+  let shown: Heading[] = [];
+  let query = "";
+  let browsingScroll = 0;
+  let browsingDepth = config.folds.size ? "" : config.depth === 6 ? "all" : String(config.depth);
+  depth.value = browsingDepth;
+  let currentId = "";
+  const parents = new Map<string, string>();
+  const searchFolds = new Map<string, boolean>();
+  const folds = () => query ? searchFolds : config.folds;
+  const visible = new Map<string, HTMLButtonElement>();
+  let highlighted: HTMLButtonElement | undefined;
+
+  function highlight() {
+    let id = currentId;
+    while (id && !visible.has(id)) id = parents.get(id) ?? "";
+    const next = visible.get(id);
+    if (next === highlighted) return;
+    highlighted?.removeAttribute("aria-current");
+    next?.setAttribute("aria-current", "location");
+    highlighted = next;
+  }
+
+  function append(fragment: DocumentFragment, items: Heading[], indent: number) {
+    for (const { id, title, level, children } of items) {
+      const collapsed = folds().get(id) ?? (!query && config.depth < 6 && level >= config.depth);
+      const row = document.createElement("li");
+      row.style.paddingInlineStart = indent * 14 + "px";
+      row.setAttribute("aria-level", String(indent + 1));
+      if (children.length) {
+        const fold = document.createElement("button");
+        fold.type = "button";
+        fold.innerHTML = chevron;
+        fold.setAttribute("aria-label", (collapsed ? "展开 " : "折叠 ") + title);
+        fold.setAttribute("aria-expanded", String(!collapsed));
+        fold.onclick = () => {
+          folds().set(id, !collapsed);
+          depth.value = "";
+          render();
+        };
+        row.append(fold);
+      }
+      const jump = document.createElement("button");
+      jump.type = "button";
+      jump.dataset.id = id;
+      jump.dataset.level = String(level);
+      jump.textContent = jump.title = title;
+      jump.onclick = () => config.jump(id);
+      row.append(jump);
+      visible.set(id, jump);
+      fragment.append(row);
+      if (!collapsed) append(fragment, children, indent + 1);
+    }
+  }
+
+  function render(scroll = list.scrollTop) {
+    const focused = document.activeElement;
+    const prior = focused && list.contains(focused) ?
+      focused.parentElement?.querySelector<HTMLButtonElement>("button[data-id]") : null;
+    visible.clear();
+    const fragment = document.createDocumentFragment();
+    append(fragment, shown, 0);
+    list.replaceChildren(fragment);
+    empty.hidden = !query || shown.length > 0;
+    highlight();
+    if (prior) {
+      const next = visible.get(prior.dataset.id!);
+      const button = prior === focused ? next : next?.previousElementSibling;
+      if (button instanceof HTMLButtonElement) button.focus({ preventScroll: true });
+    }
+    list.scrollTop = scroll;
+  }
+
+  pin.onclick = () => {
+    const pinned = pin.getAttribute("aria-pressed") !== "true";
+    pin.setAttribute("aria-pressed", String(pinned));
+    pin.title = pinned ? "取消固定并关闭大纲" : "固定大纲";
+    pin.setAttribute("aria-label", pin.title);
+    config.pin(pinned);
+  };
+  depth.onchange = () => {
+    setDepth(shown, depth.value === "all" ? 6 : Number(depth.value), folds());
+    render();
+  };
+  search.oninput = () => {
+    const term = search.value.trim().toLowerCase();
+    if (query === term) return;
+    if (!query) {
+      browsingScroll = list.scrollTop;
+      browsingDepth = depth.value;
+    }
+    query = term;
+    searchFolds.clear();
+    depth.value = query ? "all" : browsingDepth;
+    shown = query ? filterHeadings(headings, query) : headings;
+    render(query ? 0 : browsingScroll);
+  };
+
+  function update(data: Heading[]) {
+    headings = data;
+    parents.clear();
+    indexParents(headings, parents);
+    for (const map of [config.folds, searchFolds]) {
+      for (const id of map.keys()) if (!parents.has(id)) map.delete(id);
+    }
+    shown = query ? filterHeadings(headings, query) : headings;
+    render();
+  }
+
+  function current(id: string, reveal: boolean) {
+    currentId = id;
+    if (reveal && parents.has(id)) {
+      if (!visible.has(id)) {
+        for (let parent = parents.get(id); parent; parent = parents.get(parent)) {
+          folds().set(parent, false);
+        }
+        depth.value = "";
+        render();
+      }
+      const row = visible.get(id)?.parentElement;
+      if (row) list.scrollTop = Math.max(0, row.offsetTop + (row.offsetHeight - list.clientHeight) / 2);
+    }
+    highlight();
+  }
+
+  return { element, update, current };
+}

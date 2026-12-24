@@ -7,6 +7,7 @@ export const keywords: Record<Page, string> = {
   general: "工作区 同步 功能状态", avif: "压缩 质量 粘贴 手动 右键 大小 通知 AVIF 节省",
   night: "暗色 降低亮度 原图 反色 放大 例外 默认", tags: "层级 聚合 展开 折叠",
   links: "网站 B站 Bilibili GitHub 仓库 悬停 延迟 弹出 缓存 封面",
+  outline: "章节 目录 滑条 导航条 右侧 标题 图钉 固定 悬停 outline",
   memo: "日记 路径 笔记本 Daily Note 手机", move: "标记 移动源 高亮 颜色 验证 兼容 透明度 确认 通知",
 };
 

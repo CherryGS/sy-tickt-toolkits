@@ -6,7 +6,9 @@ import { connectAutomaticAvif } from "./automatic-avif";
 import { connectCodedTags } from "./coded-tag-display";
 import { connectLinkHoverCard } from "./link-hover-card";
 import { connectNightImages } from "./night-image-dimming";
+import { connectHoverOutline } from "./hover-outline";
 
+vi.mock("./hover-outline", () => ({ connectHoverOutline: vi.fn(() => vi.fn()) }));
 vi.mock("./automatic-avif", () => ({ connectAutomaticAvif: vi.fn(() => vi.fn()) }));
 vi.mock("./night-image-dimming", () => ({ connectNightImages: vi.fn(() => vi.fn()) }));
 vi.mock("./coded-tag-display", () => ({ connectCodedTags: vi.fn(() => vi.fn()) }));
@@ -14,7 +16,7 @@ vi.mock("./link-hover-card", () => ({ connectLinkHoverCard: vi.fn(() => vi.fn())
 
 const defaults = {
   "automatic-avif": true, "night-image-dimming": true, "coded-tag-display": true,
-  "link-hover-card": true, "shorthand-settings": true, "marked-block-move": true,
+  "link-hover-card": true, "shorthand-settings": true, "marked-block-move": true, "hover-outline": true,
 };
 const missing = { code: 404, msg: "missing", data: null };
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -94,10 +96,10 @@ it("waits for preferences and layout, then connects only changed adapters throug
   await f.tools.refresh();
   await f.open();
   const inputs = document.querySelectorAll<HTMLInputElement>("header .b3-switch");
-  expect(inputs).toHaveLength(6);
+  expect(inputs).toHaveLength(7);
   expect([...inputs].every(i => i.checked && i.labels?.length)).toBe(true);
   expect(f.saveData).not.toHaveBeenCalled();
-  const adapters = [connectAutomaticAvif, connectNightImages, connectCodedTags, connectLinkHoverCard];
+  const adapters = [connectAutomaticAvif, connectNightImages, connectCodedTags, connectLinkHoverCard, connectHoverOutline];
   f.state.choices = Object.fromEntries(Object.keys(defaults).map(id => [id, false]));
   await f.tools.refresh();
   expect([...inputs].every(i => !i.checked && !i.disabled)).toBe(true);
@@ -245,7 +247,7 @@ it("searches, previews without writing, and applies one fresh edit over synced o
   expect(key("q").value).toBe("85");
   expect(find("nav [aria-current]").dataset.page).toBe("night");
   expect(find('nav [data-page=tags] small').textContent).toBe("已关闭");
-  expect(find(".tt-pane h2 small").textContent).toContain("5 / 6");
+  expect(find(".tt-pane h2 small").textContent).toContain("6 / 7");
   expect(connectNightImages).toHaveBeenCalledOnce();
   expect(vi.mocked(connectNightImages).mock.calls[0]![2]!()).toEqual({ mode: "invert", level: 65, zoom: false });
   expect(vi.mocked(connectAutomaticAvif).mock.calls[0]![2]!().q).toBe(85);
@@ -330,5 +332,28 @@ it("does not overwrite malformed options, even after a previous valid read", asy
     key("zoom").click();
   }
   expect(f.saveData).not.toHaveBeenCalled();
+  f.tools.close();
+});
+
+it("reads six-switch files without writing, then saves only explicit outline changes and honors disable", async () => {
+  const f = fixture();
+  const legacy: Partial<typeof defaults> = { ...defaults, "coded-tag-display": false };
+  delete legacy["hover-outline"];
+  f.state.choices = { ...legacy, options: { links: { delay: 400 } } };
+  await f.open();
+  expect(f.input("hover-outline").checked).toBe(true);
+  expect(f.saveData).not.toHaveBeenCalled();
+  go("outline");
+  const select = find<HTMLSelectElement>('[data-panel=outline] [data-key=depth]');
+  select.value = "3";
+  select.dispatchEvent(new Event("change"));
+  await tick();
+  expect(f.state.choices).toEqual({ ...legacy, "hover-outline": true, options: { links: { delay: 400 }, outline: { depth: 3 } } });
+  expect(vi.mocked(connectHoverOutline).mock.calls[0]![2]()).toMatchObject({ delay: 300, leave: 500, width: 320, depth: 3 });
+  f.input("hover-outline").click();
+  await tick();
+  expect(vi.mocked(connectHoverOutline).mock.results[0]!.value).toHaveBeenCalledOnce();
+  expect(f.input("hover-outline").checked).toBe(false);
+  expect(select.disabled).toBe(true);
   f.tools.close();
 });

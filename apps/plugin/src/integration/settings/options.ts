@@ -1,13 +1,13 @@
 export const tools = {
   avif: "automatic-avif", night: "night-image-dimming", tags: "coded-tag-display",
-  links: "link-hover-card", memo: "shorthand-settings", move: "marked-block-move",
+  links: "link-hover-card", memo: "shorthand-settings", move: "marked-block-move", outline: "hover-outline",
 } as const;
 export type Tool = keyof typeof tools;
 export type Page = Tool | "general";
 export const pages = Object.keys(tools) as Tool[];
 export const titles = {
   general: "通用", avif: "图片转换", night: "夜间图片滤镜", tags: "编码标签",
-  links: "链接预览", memo: "闪念速记", move: "块移动",
+  links: "链接预览", memo: "闪念速记", move: "块移动", outline: "悬浮大纲",
 };
 
 export const defaults = {
@@ -15,6 +15,7 @@ export const defaults = {
   night: { mode: "invert" as "invert" | "dim", level: 70, zoom: true },
   tags: { code: true, step: true },
   links: { bili: true, git: true, trigger: "hover" as "hover" | "ctrl" | "alt", delay: 350, leave: 220, cover: true, ttl: 10 },
+  outline: { delay: 300, leave: 500, width: 320, depth: 6, remember: true, locate: true, closeOnJump: false },
   memo: {},
   move: { mark: true, color: "#e69a26", alpha: 14, confirm: "none" as "none" | "cross" | "always", toast: true },
 };
@@ -63,6 +64,17 @@ export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
     ttl: { title: "缓存时长", note: "两站共用。设为 0 时不缓存，仍遵守网站请求限制。", range: [0, 60, 1, " 分钟"] },
   },
   memo: {},
+  outline: {
+    delay: { title: "悬停多久后显示", note: "鼠标停在文档右侧的块滑条或上下箭头时显示。", range: [0, 1500, 50, " ms"] },
+    leave: { title: "移开多久后关闭", note: "离开导航条和大纲后计时。按 Esc 立即关闭。", range: [0, 1500, 50, " ms"] },
+    width: { title: "大纲宽度", note: "分屏时会根据可用空间自动缩窄。", range: [220, 560, 10, " px"] },
+    depth: { title: "默认展开层级", items: {
+      1: "一级标题", 2: "至二级标题", 3: "至三级标题", 4: "至四级标题", 5: "至五级标题", 6: "全部展开",
+    } },
+    remember: { title: "记忆折叠状态", note: "仅在当前窗口记忆，关闭文档后清除。" },
+    locate: { title: "自动定位当前章节", note: "打开时展开并居中当前章节，浏览时仅更新高亮。" },
+    closeOnJump: { title: "点击标题后收起", note: "固定时保持打开，再点图钉或按 Esc 关闭。" },
+  },
   move: {
     mark: { title: "高亮移动源" },
     color: { title: "高亮颜色" },

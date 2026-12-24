@@ -1,0 +1,177 @@
+// @vitest-environment jsdom
+import type * as SiYuan from "siyuan";
+import { afterEach, expect, it, vi } from "vitest";
+import { headings, readingBlock, targetFor } from "./host";
+import { connectHoverOutline } from "./index";
+
+const root = "20261212101010-aaaaaaa";
+const id = "20261212101011-bbbbbbb";
+const child = "20261212101012-ccccccc";
+const para = "20261212101013-ddddddd";
+const outline = [{ id, subType: "h1", name: "<b>A</b> &amp; B", blocks: [
+  { id: child, subType: "h3", rootID: root, content: '<img src=x alt="图"> 标题', children: null },
+] }];
+const parse = (data: unknown) => headings(data as SiYuan.SearchPath[], root);
+
+function fixture() {
+  document.body.innerHTML = `<div data-type="wnd">
+    <div class="protyle"><div class="protyle-scroll">
+      <div class="protyle-scroll__bar"><input></div>
+    </div><section><article>
+      <div data-type="NodeHeading" data-node-id="${id}">A</div>
+      <div data-type="NodeParagraph" data-node-id="${para}">B</div>
+    </article></section></div>
+  </div>`;
+  const wnd = document.body.firstElementChild!;
+  const element = wnd.firstElementChild!;
+  const rail = document.querySelector<HTMLElement>(".protyle-scroll")!;
+  const body = document.querySelector("article")!;
+  const viewport = document.querySelector("section")!;
+  const rect = (top: number, height = 20) => ({ height, top, bottom: top + height }) as DOMRect;
+  for (const node of [body, viewport, rail]) {
+    Object.defineProperties(node, { clientWidth: { value: 500 }, clientHeight: { value: 200 } });
+  }
+  viewport.getBoundingClientRect = () => rect(100, 200);
+  const a = body.firstElementChild!;
+  const b = body.lastElementChild!;
+  a.getBoundingClientRect = () => rect(90);
+  b.getBoundingClientRect = () => rect(120);
+  const headElement = document.createElement("div");
+  headElement.className = "item--focus";
+  const switchTab = vi.fn(() => { wnd.classList.add("layout__wnd--active"); });
+  const tab = { headElement, parent: { switchTab } };
+  const editor = {
+    element, scroll: { element: rail.firstElementChild }, block: { rootID: root, scroll: true },
+    wysiwyg: { element: body }, contentElement: viewport, model: { parent: tab }, notebookId: "book",
+  } as unknown as SiYuan.IProtyle;
+  const openTab = vi.fn(async () => tab);
+  const fetchSyncPost = vi.fn(async (url: string) => {
+    if (url.endsWith("getDocOutline")) return { code: 0, data: outline };
+    if (url.endsWith("getBlockBreadcrumb")) return { code: 0, data: [{ id }, { id: child }] };
+    return { code: 0, data: { isFolded: true } };
+  });
+  const sy = {
+    openTab, fetchSyncPost, getAllEditor: () => [{ protyle: editor }], getFrontend: () => "desktop",
+  } as unknown as typeof SiYuan;
+  const target = targetFor(editor, rail, sy)!;
+  const signal = new AbortController().signal;
+  return { a, b, body, viewport, rail, rect, editor, signal, switchTab, fetchSyncPost, openTab, target, sy };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  document.getSelection()?.removeAllRanges();
+  document.body.replaceChildren();
+});
+
+it("reads both native hierarchy shapes as plain titles and rejects inconsistent ids", () => {
+  expect(parse(outline).tree).toEqual([{ id, title: "A & B", level: 1, children: [
+    { id: child, title: "图 标题", level: 3, children: [] },
+  ] }]);
+  expect(parse(null).tree).toEqual([]);
+  for (const invalid of [[...outline, ...outline], [{ ...outline[0], id: "x" }],
+    [{ ...outline[0], subType: "h4" }], [{ ...outline[0], rootID: para }]]) {
+    expect(() => parse(invalid)).toThrow();
+  }
+});
+
+it("prefers a visible caret to the first visible block, including after scrolling", async () => {
+  const { a, b, body, viewport, rect, target, signal, fetchSyncPost } = fixture();
+  const range = document.createRange();
+  range.setStart(b.firstChild!, 0);
+  range.collapse(true);
+  document.getSelection()!.addRange(range);
+  range.getBoundingClientRect = () => rect(120);
+  expect(readingBlock(body, viewport)).toBe(b);
+  await target.read(signal);
+  expect(await target.locate(signal)).toBe(id);
+  expect(fetchSyncPost).toHaveBeenCalledOnce();
+  range.getBoundingClientRect = () => rect(302);
+  expect(readingBlock(body, viewport)).toBe(a);
+  a.remove();
+  expect(await target.locate(signal)).toBe(child);
+  expect(await target.locate(signal)).toBe(child);
+  expect(fetchSyncPost).toHaveBeenCalledTimes(2);
+});
+
+it("ignores a fully loaded short document, hidden editor or detached rail", () => {
+  const { editor, rail, sy } = fixture();
+  editor.block.showAll = true;
+  expect(targetFor(editor, rail, sy)).toBeUndefined();
+  editor.block.showAll = false;
+  expect(targetFor(editor, rail, sy)).toBeTruthy();
+  rail.remove();
+  expect(targetFor(editor, rail, sy)).toBeUndefined();
+});
+
+it("activates only for deliberate navigation and uses the native folded heading action", async () => {
+  const { target, signal, switchTab, openTab } = fixture();
+  await target.read(signal);
+  expect(switchTab).not.toHaveBeenCalled();
+  await target.jump(child, signal);
+  expect(switchTab).toHaveBeenCalledOnce();
+  expect(openTab).toHaveBeenCalledWith(expect.objectContaining({
+    doc: { id: child, action: ["cb-get-focus", "cb-get-all", "cb-get-html", "cb-get-outline"] },
+  }));
+});
+
+it("checks membership again and rejects stale ownership or cancellation before navigation", async () => {
+  const { target, editor, openTab, switchTab, fetchSyncPost, signal } = fixture();
+  await target.read(signal);
+  await expect(target.jump(para, signal)).rejects.toThrow();
+  fetchSyncPost.mockResolvedValueOnce({ code: 0, data: [] });
+  await expect(target.jump(id, signal)).rejects.toThrow();
+  const controller = new AbortController();
+  const cancelled = target.jump(id, controller.signal);
+  controller.abort();
+  await expect(cancelled).rejects.toThrow();
+  const jump = target.jump(child, signal);
+  editor.block.rootID = para;
+  await expect(jump).rejects.toThrow();
+  expect(openTab).not.toHaveBeenCalled();
+  expect(switchTab).not.toHaveBeenCalled();
+});
+
+it("keeps native mouse actions, cancels on Escape or switching and removes listeners", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("siyuan", {});
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const { sy, rail, fetchSyncPost } = fixture();
+  const plugin = { eventBus: { on: vi.fn(), off: vi.fn() } };
+  const close = connectHoverOutline(plugin as unknown as SiYuan.Plugin, sy, () => ({
+    delay: 0, leave: 0, width: 320, depth: 6, remember: true, locate: true, closeOnJump: false,
+  }));
+  const panel = () => document.querySelector(".tt-outline");
+  const send = async (type: string, buttons: number) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, buttons });
+    expect(rail.querySelector("input")!.dispatchEvent(event)).toBe(true);
+    await vi.advanceTimersByTimeAsync(5);
+  };
+  await send("mouseover", 1);
+  expect(fetchSyncPost).not.toHaveBeenCalled();
+  await send("mouseover", 0);
+  expect(panel()).toBeTruthy();
+  rail.querySelector("input")!.focus();
+  panel()!.querySelector("input")!.focus();
+  panel()!.querySelector("button")!.focus();
+  expect(panel()).toBeTruthy();
+  window.dispatchEvent(new Event("blur"));
+  expect(panel()).toBeNull();
+  await send("mouseover", 0);
+  await send("mousedown", 1);
+  expect(panel()).toBeNull();
+  await send("mouseover", 0);
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  expect(panel()).toBeNull();
+  await send("mouseover", 0);
+  panel()!.querySelector("button")!.click();
+  plugin.eventBus.on.mock.calls.find(([event]) => event === "switch-protyle")![1]({
+    detail: { protyle: { element: document.createElement("div") } },
+  });
+  expect(panel()).toBeNull();
+  close();
+  await send("mouseover", 0);
+  expect(panel()).toBeNull();
+  expect(plugin.eventBus.off.mock.calls).toEqual(plugin.eventBus.on.mock.calls);
+});

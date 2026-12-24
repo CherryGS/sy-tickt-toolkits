@@ -80,8 +80,8 @@
   & .tt-tree { white-space: pre-wrap; line-height: 2.3; }
   & .tt-example { margin: 8px 0 0; padding: 9px 19px; line-height: 1.85; }
   & .tt-example div { padding: 0 7px; margin-left: -7px; }
-  & :is([data-panel=move],[data-panel=links]) .tt-row { min-height: 51px; padding: 8px 0; }
-  & :is([data-panel=move],[data-panel=links]) h2 { margin: 16px 0 4px; }
+  & :is([data-panel=move],[data-panel=links],[data-panel=outline]) .tt-row { min-height: 51px; padding: 8px 0; }
+  & :is([data-panel=move],[data-panel=links],[data-panel=outline]) h2 { margin: 16px 0 4px; }
   & footer { justify-content: space-between; min-height: 55px; border-top: 1px solid var(--line); font-size: 12px; }
   & footer button { flex-shrink: 0; }
 }

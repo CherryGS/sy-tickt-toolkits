@@ -10,7 +10,7 @@ function press(group: HTMLElement, value: string) {
 
 function controlValue(control: HTMLInputElement | HTMLSelectElement): Value {
   if (control instanceof HTMLInputElement && control.type === "checkbox") return control.checked;
-  return ["range", "number"].includes(control.type) || control.dataset.key === "min" ? Number(control.value) : control.value;
+  return ["range", "number"].includes(control.type) || ["min", "depth"].includes(control.dataset.key!) ? Number(control.value) : control.value;
 }
 
 function showValue(control: HTMLInputElement | HTMLSelectElement) {

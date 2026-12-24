@@ -12,6 +12,7 @@ note for its design, code, data and checks.
 | Hover, tooltip, link, preview, Bilibili, BV, GitHub, 链接, 悬停, 预览, 分P | Read video or repository details in a note | [link-hover-card](src/tools/link-hover-card/README.md) |
 | Mobile, shorthand, quick capture, daily note, settings, sync, 闪念速记, 日记路径, 插件设置 | Set the mobile shorthand destination on desktop | [shorthand-settings](src/tools/shorthand-settings/README.md) |
 | Gutter, move, drag, references, compatibility, 块移动, 标记为移动源, 取消标记 | Verify the Windows desktop and move marked blocks before or after a target | [marked-block-move](src/tools/marked-block-move/README.md) |
+| Outline, headings, slider, navigation, 大纲, 标题, 悬浮, 分屏, 滑条 | Navigate headings in the hovered desktop editor | [hover-outline](src/tools/hover-outline/README.md) |
 
 [Plugin lifecycle](src/index.ts) → [workspace switches](src/integration/tool-switches.ts)
 → host adapters in `src/integration/` → public entries in `src/tools/<id>/`.

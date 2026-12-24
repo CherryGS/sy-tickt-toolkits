@@ -6,7 +6,7 @@ A personal SiYuan plugin for small, repetitive tasks.
 
 Open **TickT Toolkits** in the desktop plugin settings. Choose a tool in
 **通用** or use the search field. Each tool has a switch beside its title.
-All six start on. Switches and ordinary preferences save automatically.
+All seven start on. Switches and ordinary preferences save automatically.
 Other devices running this version follow once SiYuan syncs plugin data.
 Resetting a page preserves its switch, individual image choices and local
 verification. Shorthand has an explicit save and a draft-only reset.
@@ -15,6 +15,21 @@ Turning a tool off keeps its saved preferences and previous changes.
 For example, disabling shorthand stops phones from applying new destinations
 and leaves their current paths in place. Turning it back on resumes normal
 delivery. A change already submitted to SiYuan can still finish.
+
+## Hover outline
+
+On desktop, hover over the block slider or up/down arrows on the right of
+a document for 300 ms. A document that fits on one screen or has no headings
+needs no panel. Search titles, fold branches, or pick an expansion level.
+Click a title to jump in the same pane, including in a long document.
+The panel stays open for another jump. The current section is centered
+on opening and highlighted as you read.
+
+Leave both areas for 500 ms or press Escape to close. Pin to keep the
+outline open while editing. Unpin, switch documents or press Escape to
+dismiss it. Folds are remembered in this window until the last view of
+the document closes. In **悬浮大纲**, adjust both delays, width, initial
+depth, fold memory, initial positioning and whether to close on a jump.
 
 ## Move marked blocks
 
