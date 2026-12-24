@@ -40,7 +40,7 @@ export function createPanel(config: Config) {
       <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
       <input type="search" placeholder="搜索标题" aria-label="搜索标题" autocomplete="off" spellcheck="false">
     </label>
-    <ul></ul>
+    <ul class="b3-list b3-list--background"></ul>
     <p role="status" hidden>没有匹配的标题</p>`;
   const style = document.createElement("style");
   style.textContent = css;
@@ -71,7 +71,9 @@ export function createPanel(config: Config) {
     const next = visible.get(id);
     if (next === highlighted) return;
     highlighted?.removeAttribute("aria-current");
+    highlighted?.parentElement?.classList.remove("b3-list-item--focus");
     next?.setAttribute("aria-current", "location");
+    next?.parentElement?.classList.add("b3-list-item--focus");
     highlighted = next;
   }
 
@@ -79,7 +81,8 @@ export function createPanel(config: Config) {
     for (const { id, title, level, children } of items) {
       const collapsed = folds().get(id) ?? (!query && config.depth < 6 && level >= config.depth);
       const row = document.createElement("li");
-      row.style.paddingInlineStart = indent * 14 + "px";
+      row.className = "b3-list-item";
+      if (indent) row.style.paddingInlineStart = (4 + indent * 14) + "px";
       row.setAttribute("aria-level", String(indent + 1));
       if (children.length) {
         const fold = document.createElement("button");

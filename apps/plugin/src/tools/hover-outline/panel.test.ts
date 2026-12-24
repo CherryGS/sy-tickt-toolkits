@@ -139,6 +139,24 @@ it("preserves keyboard focus and list position when a long outline changes", () 
   expect(panel.list.scrollTop).toBe(6100);
 });
 
+it("keeps SiYuan's focused row aligned with the current title across folds and searches", () => {
+  const panel = open();
+  const selected = () => [...panel.list.querySelectorAll(".b3-list-item--focus")];
+  expect(panel.list.matches(".b3-list.b3-list--background")).toBe(true);
+  panel.current("c", true);
+  expect(selected()).toEqual([panel.button("c").closest(".b3-list-item")]);
+  panel.fold("b").click();
+  expect(selected()).toEqual([panel.button("b").parentElement]);
+  panel.current("e", false);
+  expect(selected()).toEqual([panel.button("e").parentElement]);
+  panel.search("正文");
+  expect(selected()).toHaveLength(0);
+  panel.search("");
+  expect(selected()).toEqual([panel.button("e").parentElement]);
+  panel.current("", false);
+  expect(selected()).toHaveLength(0);
+});
+
 it("centers only on reveal, follows visible ancestors and clears an unknown section", () => {
   const panel = open(1);
   Object.defineProperty(panel.list, "clientHeight", { value: 100 });
