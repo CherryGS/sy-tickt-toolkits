@@ -41,3 +41,13 @@ It owns the desktop Setting, fresh reads, save ordering and adapter lifetimes.
 
 See the [maintenance contract](../../project-doc/design/standard/toolkit-architecture/summary.md)
 and [directory decision](../../project-doc/implementation/adr/plugin-tool-directories.md).
+
+## Package artwork and help
+
+Keep [English](public/README.md) and [Chinese](public/README_zh_CN.md) help
+in sync with the menu labels. SiYuan selects the file via [plugin.json](public/plugin.json).
+To export the [icon source](artwork/icon.svg) from the repository root, run
+
+```sh
+magick -background none -density 192 apps/plugin/artwork/icon.svg -resize 160x160 -depth 8 -strip PNG32:apps/plugin/public/icon.png
+```
