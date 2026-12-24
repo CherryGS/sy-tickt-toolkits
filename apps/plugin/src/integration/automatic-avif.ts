@@ -1,4 +1,5 @@
 import type { APIFormData, IAssetUploadDecision, IEventBusMap, Plugin, UploadAssetRequestInput } from "siyuan";
+import { t } from "../locale";
 import {
   assetURL, avifName, batchDuration, imagePath, ManualConversions, manualDuration, pasteNotice, planPaste,
   defaults, workerPath, type AvifOptions, type Conversion, type Notice, type Outcome,
@@ -170,7 +171,7 @@ export function connectAutomaticAvif(plugin: Plugin, host: Host, options: () => 
     if (!image) return;
     const { path } = image;
     detail.menu.addItem({
-      label: "转换为 AVIF",
+      label: t("转换为 AVIF", "Convert to AVIF"),
       bind: item => { button = item; },
       click() {
         if (signal.aborted || version !== menuVersion) return;
@@ -205,7 +206,7 @@ export function connectAutomaticAvif(plugin: Plugin, host: Host, options: () => 
 
         let progress: string | undefined;
         const timer = notice === "errors" ? undefined :
-          setTimeout(() => { progress = host.showMessage("正在转换为 AVIF…", -1); }, 1000);
+          setTimeout(() => { progress = host.showMessage(t("正在转换为 AVIF…", "Converting to AVIF…"), -1); }, 1000);
         function cancel() {
           clearTimeout(timer);
           if (progress) host.hideMessage(progress);

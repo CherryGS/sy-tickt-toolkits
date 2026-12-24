@@ -1,4 +1,5 @@
 import type * as SiYuan from "siyuan";
+import { t } from "../locale";
 import { connectAutomaticAvif } from "./automatic-avif";
 import { connectCodedTags } from "./coded-tag-display";
 import { connectLinkHoverCard } from "./link-hover-card";
@@ -104,7 +105,8 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
         adapters[page]?.(enabled, changed(page, previous, options));
       } catch (error) {
         console.error(plugin.name, page, error);
-        if (!closed) sy.showMessage(titles[page] + "状态更新失败，请重新打开插件设置重试。", 5000, "error");
+        if (!closed) sy.showMessage(t(`${titles[page]}状态更新失败，请重新打开插件设置重试。`,
+          `Could not update ${titles[page]}. Reopen plugin settings to retry.`), 5000, "error");
       }
     }
   }
@@ -112,7 +114,8 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   function enqueue(task: () => Promise<void>) {
     queue = queue.then(task).catch(error => {
       console.error(plugin.name, error);
-      if (!closed) sy.showMessage("工具状态更新失败，请重新打开插件设置或同步后重试。", 5000, "error");
+      if (!closed) sy.showMessage(t("工具状态更新失败，请重新打开插件设置或同步后重试。",
+        "Could not update tools. Reopen plugin settings or sync to retry."), 5000, "error");
     });
     return queue;
   }
@@ -122,7 +125,7 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   function refresh(change?: Change) {
     if (closed) return Promise.resolve();
     pending++;
-    status = change ? "正在保存…" : "正在读取设置…";
+    status = change ? t("正在保存…", "Saving…") : t("正在读取设置…", "Loading settings…");
     render();
     return enqueue(async () => {
       if (closed) return;
@@ -134,7 +137,9 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
       } catch {
         if (closed) return;
         readable = false;
-        status = "工具设置读取失败，" + (choices ? "沿用上次设置。" : "暂未启用工具。") + "请重新打开插件设置或同步后重试。";
+        status = t("工具设置读取失败，" + (choices ? "沿用上次设置。" : "暂未启用工具。") + "请重新打开插件设置或同步后重试。",
+          "Could not load settings. " + (choices ? "Using previous settings." : "Tools are inactive.") +
+          " Reopen plugin settings or sync to retry.");
         sy.showMessage(status, 5000, "error");
         return;
       }
@@ -148,10 +153,10 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
           if ((await plugin.saveData(file, updated))?.code !== 0) throw Error("Unconfirmed save");
           next = updated;
           parsed = validated;
-          status = "已保存到本机。";
+          status = t("已保存到本机。", "Saved on this device.");
         } catch {
           if (closed) return;
-          status = "未能确认保存，请重新更改设置重试。";
+          status = t("未能确认保存，请重新更改设置重试。", "Save unconfirmed. Change the setting again to retry.");
           sy.showMessage(status, 5000, "error");
         }
         if (closed) return;

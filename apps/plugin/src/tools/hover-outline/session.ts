@@ -1,3 +1,4 @@
+import { t } from "../../locale";
 import { createPanel, type Heading, type OutlineOptions } from "./panel";
 
 export interface OutlineTarget {
@@ -86,7 +87,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
       else v.panel?.current(id, false);
     } catch {
       if (signal.aborted || !valid(v)) return;
-      warn("未能在当前文档定位标题，请重新选择。");
+      warn(t("未能在当前文档定位标题，请重新选择。", "Heading not found in this document. Choose another heading."));
       void load(v);
     }
   }
@@ -136,7 +137,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
     } catch {
       if (signal.aborted || !valid(v)) return;
       dismiss();
-      warn("大纲读取失败，请重新悬停重试。");
+      warn(t("大纲读取失败，请重新悬停重试。", "Could not load the outline. Hover again to retry."));
     }
   }
 

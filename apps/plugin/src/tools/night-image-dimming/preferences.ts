@@ -1,3 +1,4 @@
+import { t } from "../../locale";
 import { markerDirectory } from "./address";
 
 export type Treatment = "invert" | "dim";
@@ -47,7 +48,10 @@ export class Preferences {
   }
 
   private readError() {
-    if (!this.closed) this.storage.report("无法读取夜间图片偏好。请重新打开图片菜单重试。");
+    if (!this.closed) this.storage.report(t(
+      "无法读取夜间图片偏好。请重新打开图片菜单重试。",
+      "Couldn’t read the night image filter setting. Reopen the image menu to retry.",
+    ));
   }
 
   async readIfNeeded(marker?: string) {
@@ -102,7 +106,10 @@ export class Preferences {
     } catch {
       if (this.closed) return;
       this.uncertain.add(marker);
-      this.storage.report("无法确认夜间图片偏好是否已保存。请重新打开图片菜单检查。");
+      this.storage.report(t(
+        "无法确认夜间图片偏好是否已保存。请重新打开图片菜单检查。",
+        "Couldn’t confirm whether the night image filter setting was saved. Reopen the image menu to check.",
+      ));
       return;
     } finally {
       this.pending.delete(marker);

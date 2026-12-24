@@ -37,8 +37,8 @@ function fixture(frontend: "desktop" | "mobile", backend = frontend === "desktop
   const showMessage = vi.fn();
   let open!: () => HTMLElement;
   const setting = { addItem(item: { createActionElement(): HTMLElement }) { open = item.createActionElement; } };
-  function connect() {
-    const tool = connectShorthandSettings({ name: "test", saveData, setting } as unknown as Plugin, {
+  function connect(connectTool = connectShorthandSettings) {
+    const tool = connectTool({ name: "test", saveData, setting } as unknown as Plugin, {
       getBackend: () => backend, getFrontend: () => frontend, fetchSyncPost: post, showMessage,
     } as unknown as Parameters<typeof connectShorthandSettings>[1]);
     tool?.enable(true);
@@ -97,7 +97,7 @@ it("publishes an explicit desktop edit, reuses the identity on retry and reloads
     notebook, path, revision: expect.stringMatching(/^[a-f0-9]{32}$/), savedAt: expect.any(Number),
   });
   const reopened = await f.settings();
-  expect(reopened.saved.textContent).toBe(new Date((f.state.record as { savedAt: number }).savedAt).toLocaleString());
+  expect(reopened.saved.textContent).toBe(new Date((f.state.record as { savedAt: number }).savedAt).toLocaleString("zh-CN"));
   expect(reopened.input.value).toBe(path);
   expect(reopened.save.disabled).toBe(true);
   expect(f.writes).toEqual([]);
@@ -232,4 +232,21 @@ it("leaves read-only sessions, published views and mobile browsers of desktop ke
   expect(f.connect()).toBeUndefined();
   expect(f.post).not.toHaveBeenCalled();
   expect(fixture("mobile", "windows").connect()).toBeUndefined();
+});
+it("shows English labels without translating notebook names or path templates", async () => {
+  vi.resetModules();
+  vi.stubGlobal("siyuan", { config: { lang: "en" } });
+  try {
+    const { connectShorthandSettings } = await import("./shorthand-settings");
+    const f = fixture("desktop");
+    f.state.books[0] = { ...book, name: "工作笔记" };
+    f.state.record = { ...destination, path: "/日记" + path };
+    f.connect(connectShorthandSettings);
+    const form = await f.settings();
+    expect(form.save.textContent).toBe("Save settings");
+    expect(form.select.selectedOptions[0]!.text).toBe("工作笔记");
+    expect(form.input.value).toBe("/日记" + path);
+  } finally {
+    vi.resetModules();
+  }
 });

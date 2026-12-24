@@ -1,3 +1,4 @@
+import { t } from "../../locale";
 import type * as SiYuan from "siyuan";
 import type { Heading, OutlineTarget } from "../../tools/hover-outline";
 
@@ -20,7 +21,7 @@ export function headings(data: (SiYuan.SearchPath | null)[] | null, root: string
     const text = "content" in item ? item.content : item.name;
     template.innerHTML = text;
     for (const img of template.content.querySelectorAll("img")) img.replaceWith(img.alt);
-    const title = (template.content.textContent ?? "").replace(/\s+/g, " ").trim() || "无标题";
+    const title = (template.content.textContent ?? "").replace(/\s+/g, " ").trim() || t("无标题", "Untitled");
     const children = "content" in item ? item.children : item.blocks;
     return {
       id: item.id, level, title: item.number ? item.number + " " + title : title,

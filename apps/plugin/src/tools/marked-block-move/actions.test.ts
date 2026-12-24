@@ -8,9 +8,10 @@ vi.mock("./engine", () => ({ capture: vi.fn(), place: vi.fn(), revise: vi.fn() }
 afterEach(() => {
   document.body.replaceChildren();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
-function setup() {
+function setup(create = actions) {
   let record: Receipt = { key: "current", attempt: "first", status: "passed" };
   const store: Store = {
     read: () => record,
@@ -36,7 +37,7 @@ function setup() {
   const confirm = vi.fn(async (_message: string, _signal: AbortSignal) => true);
   let active: AbortController | undefined = new AbortController();
   const current = vi.fn(() => true);
-  const tool = actions({ store, key: () => "current", current, activation: () => active?.signal, notify, showSource,
+  const tool = create({ store, key: () => "current", current, activation: () => active?.signal, notify, showSource,
     post: vi.fn(), refresh: vi.fn(), settings, check, options: () => options, confirm });
   function enable(on: boolean) {
     active?.abort();
@@ -54,6 +55,29 @@ function setup() {
   const target = (index = 0) => click(index, 1, 2);
   return { tool, menu, click, target, store, notify, settings, check, blocks, showSource, enable, current, options, confirm, protyle };
 }
+
+it("keeps selection counts, folded placement and uncertain move guidance in English", async () => {
+  vi.stubGlobal("siyuan", { config: { lang: "en" } });
+  vi.resetModules();
+  const f = setup((await import("./actions")).actions);
+  expect(f.menu()[0]?.label).toBe("Mark for moving");
+  await f.click(0, 2);
+  expect(f.notify.mock.lastCall?.[0]).toContain("Marked 2 selected blocks. Folded content will move too.");
+  f.options.confirm = "cross";
+  f.protyle.block.rootID = "20261224000000-0000009";
+  f.blocks[2]!.dataset.type = "NodeHeading";
+  f.blocks[2]!.setAttribute("fold", "1");
+  expect(f.menu(1, 2)[1]?.label).toBe("Move after folded section (2)");
+  vi.mocked(place).mockImplementationOnce(async (_mark, _ctx, _side, _post, submit) => {
+    submit();
+    return "uncertain";
+  });
+  await f.target(1);
+  expect(f.confirm.mock.lastCall?.[0]).toBe("Move 2 selected blocks after the folded section in another document?");
+  expect(f.notify.mock.lastCall).toEqual([expect.stringContaining("Check both the source and destination"), true]);
+  await f.click();
+  expect(f.notify.mock.lastCall?.[0]).toContain("Marked 1 selected block.");
+});
 
 it("confirms only requested placements and keeps a canceled mark, retiring the old menu", async () => {
   const f = setup();

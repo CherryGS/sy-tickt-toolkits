@@ -61,6 +61,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("reports mixed paste outcomes, actual cutoffs and retained originals in English", async () => {
+  vi.stubGlobal("window", { siyuan: { config: { lang: "en" } } });
+  vi.resetModules();
+  const { pasteNotice, defaults } = await import("../tools/automatic-avif");
+  const options = { ...defaults, save: 25, min: 50 };
+  const large = new File([new Uint8Array(100 * 1024)], "large.png");
+  const files = [large, source, large, large, large, large];
+  expect(pasteNotice(files, [chosen, "skipped", "insufficient", "unsupported", "timeout", "failed"], options)).toEqual({
+    text: "Selected AVIF for 1 of 6 images on paste (501.0 KiB → 401.8 KiB, down 19.8%). " +
+      "Kept 5 originals (1 skipped for being under 50 KiB, 1 saved less than 25%, 1 unsupported, 1 timed out, 1 failed to convert).",
+    error: true,
+  });
+  expect(pasteNotice([large, large], ["insufficient", "insufficient"], options)?.text)
+    .toBe("Kept 2 originals for paste (2 saved less than 25%).");
+  const tinyGain = new File([new Uint8Array(large.size - 1)], "large.avif");
+  expect(pasteNotice([large], [tinyGain], { ...options, save: 0 })?.text)
+    .toBe("Selected AVIF for paste (102400 B → 102399 B, down less than 0.1%).");
+  expect(pasteNotice([source], [chosen], { ...defaults, notice: "compact" })?.text)
+    .toBe("Selected AVIF for 1 image on paste.");
+});
+
 it("declines synchronously outside live editor file pastes and declared limits", () => {
   const { emit } = setup();
   const requests: Partial<Request>[] = [

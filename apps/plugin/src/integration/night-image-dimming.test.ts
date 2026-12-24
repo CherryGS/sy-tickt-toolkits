@@ -29,8 +29,8 @@ const plugin = {
   eventBus: { on: vi.fn(), off: vi.fn() },
 };
 let unload: ReturnType<typeof connectNightImages> | undefined;
-function start(options?: Parameters<typeof connectNightImages>[2]) {
-  unload = connectNightImages(plugin as unknown as Plugin, {
+function start(options?: Parameters<typeof connectNightImages>[2], connect = connectNightImages) {
+  unload = connect(plugin as unknown as Plugin, {
     fetchSyncPost: (url, ...args) => url === "/api/file/getFile" ? body(url, ...args) : read(url, ...args),
     showMessage: report,
   }, options);
@@ -42,7 +42,7 @@ function photo(selector = "#a") {
   return document.querySelector<HTMLImageElement>(selector)!;
 }
 
-function open(selector = "#a") {
+function imageMenu(selector: string) {
   const button = document.createElement("button");
   let item: IMenu | undefined;
   const menu = { addItem: (entry: IMenu) => {
@@ -53,6 +53,11 @@ function open(selector = "#a") {
   } };
   const handler = plugin.eventBus.on.mock.lastCall![1];
   handler({ detail: { menu, element: photo(selector).parentElement } });
+  return { button, item };
+}
+
+function open(selector = "#a") {
+  const { button, item } = imageMenu(selector);
   const selected = item?.submenu?.find(choice => choice.checked)?.label;
   if (item) {
     expect(item.label).toBe(`夜间图片滤镜（${selected}）`);
@@ -114,6 +119,27 @@ afterEach(() => {
   unload = undefined;
   document.body.replaceChildren();
   vi.useRealTimers();
+});
+
+it("shows English choices and distinguishes an unreadable setting from an unconfirmed save", async () => {
+  window.siyuan = { config: { readonly: false, lang: "en" } } as typeof window.siyuan;
+  vi.resetModules();
+  const english = await import("./night-image-dimming");
+  read.mockRejectedValueOnce(new Error());
+  start(undefined, english.connectNightImages);
+  await flush();
+  expect(report).toHaveBeenCalledExactlyOnceWith(
+    "Couldn’t read the night image filter setting. Reopen the image menu to retry.", 5000, "error");
+  expect(imageMenu("#a").item).toBeUndefined();
+  await flush();
+  const { item, button } = imageMenu("#a");
+  expect(item?.label).toBe("Night image filter (Use default)");
+  expect(item?.submenu?.map(choice => choice.label)).toEqual(["Use default", "Invert", "Dim"]);
+  plugin.saveData.mockRejectedValueOnce(new Error());
+  item!.submenu![2]!.click!(button, new MouseEvent("click"));
+  await flush();
+  expect(report).toHaveBeenLastCalledWith(
+    "Couldn’t confirm whether the night image filter setting was saved. Reopen the image menu to check.", 5000, "error");
 });
 
 it("uses screen-only filters without writing to reading views, selection wrappers or controls", async () => {

@@ -49,9 +49,9 @@ function open(src = source) {
   return item;
 }
 
-async function start() {
+async function start(label = "转换为 AVIF") {
   const action = open();
-  expect(action?.label).toBe("转换为 AVIF");
+  expect(action?.label).toBe(label);
   action!.click!(document.createElement("button"), new MouseEvent("click"));
   await flush();
 }
@@ -93,6 +93,32 @@ afterEach(() => {
   close();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it("shows English progress, exceptions and recovery steps for uncertain reference updates", async () => {
+  close();
+  eventBus.on.mockClear();
+  window.siyuan.config!.lang = "en";
+  vi.resetModules();
+  const english = await import("./automatic-avif");
+  close = english.connectAutomaticAvif({ name: "tools", eventBus } as unknown as Plugin,
+    { fetchSyncPost: post, showMessage: show, hideMessage: hide }, () => options);
+  await start("Convert to AVIF");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(show).toHaveBeenCalledExactlyOnceWith("Converting to AVIF…", -1);
+  await complete();
+  expect(show).toHaveBeenLastCalledWith(
+    "Updated 3 references to use AVIF (100 B → 99 B, down 1%). Kept the original. Skipped 1 notebook. 1 database was unavailable.",
+    3000, "info", "owned");
+
+  options.notice = "errors";
+  post.mockResolvedValueOnce({ code: 0, data: successful }).mockResolvedValueOnce(mapping(true))
+    .mockResolvedValueOnce({ ...mapping(false), code: -1 });
+  await start("Convert to AVIF");
+  await complete();
+  expect(show).toHaveBeenLastCalledWith(
+    expect.stringMatching(/Some references may have changed.*Check them before retrying.*unused AVIF file may remain/),
+    5000, "error", undefined);
 });
 
 it("only offers local still candidates in writable ordinary editors", () => {

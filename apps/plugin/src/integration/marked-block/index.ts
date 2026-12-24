@@ -1,3 +1,4 @@
+import { t } from "../../locale";
 import type * as SiYuan from "siyuan";
 import { actions, type MoveOptions, type Store } from "../../tools/marked-block-move";
 import { api, environment } from "./environment";
@@ -8,22 +9,23 @@ import { addDetail } from "../tool-details";
 
 type BlockMenu = SiYuan.IEventBusMap["click-blockicon"];
 
+const title = t("块移动", "Block move");
 const labels: Record<Stage, string> = {
-  prepare: "准备临时工作空间",
-  launch: "启动隔离桌面",
-  Single: "同文档移动单块",
-  Open: "跨文档移动连续块",
-  Closed: "关闭源文档后移动不连续块",
-  Edited: "拦截已修改的源块",
-  Incremental: "追加、移除并跨文档移动选中块",
-  Folded: "移动折叠标题及其内容",
-  Nested: "移动含子项的列表项",
-  Database: "移动数据库块并核对绑定",
-  List: "移动整张列表",
-  Sublist: "移动嵌套列表",
-  Branches: "跨父项移动到已有列表",
-  Levels: "跨层级移动列表项并生成新列表",
-  finish: "关闭桌面并清理临时文件",
+  prepare: t("准备临时工作空间", "Preparing a temporary workspace"),
+  launch: t("启动隔离桌面", "Starting an isolated desktop session"),
+  Single: t("同文档移动单块", "Moving one block within a document"),
+  Open: t("跨文档移动连续块", "Moving adjacent blocks across documents"),
+  Closed: t("关闭源文档后移动不连续块", "Moving nonadjacent blocks after closing the source document"),
+  Edited: t("拦截已修改的源块", "Preventing moves of edited source blocks"),
+  Incremental: t("追加、移除并跨文档移动选中块", "Adding and removing blocks, then moving the selection across documents"),
+  Folded: t("移动折叠标题及其内容", "Moving a folded heading and its contents"),
+  Nested: t("移动含子项的列表项", "Moving a list item with subitems"),
+  Database: t("移动数据库块并核对绑定", "Moving a database block and checking its binding"),
+  List: t("移动整张列表", "Moving an entire list"),
+  Sublist: t("移动嵌套列表", "Moving a nested list"),
+  Branches: t("跨父项移动到已有列表", "Moving items from different parents into an existing list"),
+  Levels: t("跨层级移动列表项并生成新列表", "Moving items from different levels into a new list"),
+  finish: t("关闭桌面并清理临时文件", "Closing the desktop session and removing temporary files"),
 };
 const stages = Object.keys(labels);
 
@@ -45,7 +47,8 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
   try {
     store = deviceStore(process);
   } catch {
-    const enable = addDetail(plugin.setting, "块移动", "当前桌面无法访问本机验证记录，块移动已停用。",
+    const enable = addDetail(plugin.setting, "move",
+      t("当前桌面无法访问本机验证记录，块移动已停用。", "This desktop cannot read the local verification record. Block moves are disabled."),
       () => document.createElement("div"));
     return { enable, refresh() {}, close: () => enable(false) };
   }
@@ -82,7 +85,7 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
         return await new Promise<boolean>(resolve => {
           cancel = () => resolve(false);
           signal.addEventListener("abort", cancel, { once: true });
-          sy.confirm("确认移动", message, () => resolve(true), cancel);
+          sy.confirm(t("确认移动", "Confirm move"), message, () => resolve(true), cancel);
         });
       } finally {
         signal.removeEventListener("abort", cancel);
@@ -93,7 +96,7 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
     refresh: () => render?.(),
     check: async key => {
       const signal = activation();
-      if (!signal) throw Error("验证已中断");
+      if (!signal) throw Error(t("验证已中断", "Verification was interrupted."));
       const folder = process.getBuiltinModule("path").join(workspace, "data/plugins", plugin.name);
       try {
         await runDesktop(process, environment(sy).version, key, folder, bootstrap, signal, next => {
@@ -106,19 +109,20 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
       }
     },
   });
-  const show = addDetail(plugin.setting, "块移动",
-    "仅在本机的临时工作空间验证，不改动个人笔记。重新验证会清除原结果和移动标记。",
+  const show = addDetail(plugin.setting, "move",
+    t("仅在本机的临时工作空间验证，不改动个人笔记。重新验证会清除原结果和移动标记。",
+      "Verification uses a temporary local workspace and leaves your notes untouched. Verifying again clears the previous result and any marked selection."),
     () => {
       const element = document.createElement("div");
       element.className = "fn__flex";
       const details = document.createElement("div");
       details.className = "fn__flex-1 fn__flex-center";
       const heading = document.createElement("strong");
-      heading.textContent = "兼容性验证";
+      heading.textContent = t("兼容性验证", "Compatibility check");
       const status = document.createElement("output");
       status.className = "b3-label__text fn__block";
       const bar = document.createElement("progress");
-      bar.setAttribute("aria-label", "块移动验证进度");
+      bar.setAttribute("aria-label", t("块移动验证进度", "Block move verification progress"));
       bar.max = stages.length;
       bar.style.cssText = "width:100%;height:8px;accent-color:var(--b3-theme-primary)";
       details.append(heading, status, bar);
@@ -132,13 +136,14 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
         const env = environment(sy);
         const checking = tool.busy() === "verify";
         const step = stages.indexOf(stage) + 1;
-        const message = checking ? `验证中 ${step}/${stages.length} · ${labels[stage]}` : tool.state();
-        status.textContent = "思源 " + (env.version || "版本未知") + " · " + message;
+        const message = checking ? `${t("验证中", "Verifying")} ${step}/${stages.length} · ${labels[stage]}` : tool.state();
+        status.textContent = t("思源 ", "SiYuan ") + (env.version || t("版本未知", "unknown version")) + " · " + message;
         bar.hidden = !checking;
         bar.value = step - 1;
         bar.setAttribute("aria-valuetext", message);
         button.disabled = !!tool.busy() || !env.key || !current() || !activation();
-        button.textContent = checking ? "验证中…" : tool.passed() ? "重新验证" : "验证块移动";
+        button.textContent = checking ? t("验证中…", "Verifying…")
+          : tool.passed() ? t("重新验证", "Verify again") : t("验证块移动", "Verify block moves");
       };
       render();
       return element;
@@ -150,7 +155,7 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
     const { standalone, ...entry } = items[0];
     const icon = "iconMove";
     detail.menu.addItem(standalone ? { ...entry, icon } : {
-      label: "块移动", icon, type: "submenu", submenu: items,
+      label: title, icon, type: "submenu", submenu: items,
     });
   }
   const recheck = () => { tool.passed(); render?.(); };

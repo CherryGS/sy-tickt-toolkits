@@ -18,6 +18,10 @@ note for its design, code, data and checks.
 → host adapters in `src/integration/` → public entries in `src/tools/<id>/`.
 The index and notes are for lookup only.
 
+Use [t](src/locale.ts) with Chinese and English text where the tool or
+adapter renders it. Keep page IDs, option values and storage keys stable
+across languages. Leave user content and host diagnostics in their original language.
+
 For settings, activation, sync, 工具开关 or 工作空间同步, see the
 [switch contract](../../project-doc/design/webui/tool-switches/summary.md)
 and [integration tests](src/integration/tool-switches.test.ts). The integration

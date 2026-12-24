@@ -1,3 +1,4 @@
+import { t } from "../../locale";
 import type * as SiYuan from "siyuan";
 import { verificationKey, type Post } from "../../tools/marked-block-move";
 
@@ -15,11 +16,13 @@ export function environment(sy: typeof SiYuan) {
 
 export function api(sy: typeof SiYuan, active: () => boolean): Post {
   return async (path, body) => {
-    if (!active()) throw Error("工作空间已切换或操作已中断");
+    if (!active()) throw Error(t("工作空间已切换或操作已中断", "The workspace changed or the operation was interrupted."));
     const post = sy.fetchSyncPost as (url: string, data: object, headers: Record<string, string>, process: boolean) =>
       Promise<{ code: number; data: unknown; msg: string }>;
     const answer = await post(path, body, {}, false);
-    if (!active() || answer?.code !== 0) throw Error("思源未确认请求 " + path + " " + (answer?.msg || ""));
+    if (!active() || answer?.code !== 0) {
+      throw Error(t("思源未确认请求 ", "SiYuan did not confirm the request ") + path + " " + (answer?.msg || ""));
+    }
     return answer.data;
   };
 }

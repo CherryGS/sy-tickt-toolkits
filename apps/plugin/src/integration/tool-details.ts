@@ -1,7 +1,9 @@
 import type { Setting } from "siyuan";
+import { titles } from "./settings/options";
 
+type DetailID = "memo" | "move";
 type Detail = { description: string; mount(): HTMLElement };
-export type Details = Map<string, Detail>;
+export type Details = Map<DetailID, Detail>;
 const slots = new WeakMap<Setting, Details>();
 
 export function collectDetails(setting: Setting) {
@@ -12,7 +14,7 @@ export function collectDetails(setting: Setting) {
 
 // Mount native detail content lazily. Keep the same draft across page
 // changes and off/on for the lifetime of this dialog.
-export function addDetail(setting: Setting, title: string, description: string, create: () => HTMLElement) {
+export function addDetail(setting: Setting, id: DetailID, description: string, create: () => HTMLElement) {
   let enabled = false;
   let panel: HTMLDivElement | undefined;
   function update() {
@@ -27,8 +29,8 @@ export function addDetail(setting: Setting, title: string, description: string, 
     return panel;
   }
   const details = slots.get(setting);
-  if (details) details.set(title, { description, mount });
-  else setting.addItem({ title, description, direction: "row", createActionElement: mount });
+  if (details) details.set(id, { description, mount });
+  else setting.addItem({ title: titles[id], description, direction: "row", createActionElement: mount });
   return (value: boolean) => {
     enabled = value;
     update();

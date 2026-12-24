@@ -26,7 +26,7 @@ function deferred<T>() {
   return { resolve, promise };
 }
 
-function fixture(mobile = false) {
+function fixture(mobile = false, connect = connectTools) {
   const notebook = "20261221091011-abcdefg";
   const state = {
     choices: missing as unknown,
@@ -70,7 +70,7 @@ function fixture(mobile = false) {
   const plugin = { name: "test", setting: undefined as Setting | undefined, saveData };
   const showMessage = vi.fn();
   let confirm = () => {};
-  const tools = connectTools(plugin as unknown as SiYuan.Plugin, {
+  const tools = connect(plugin as unknown as SiYuan.Plugin, {
     getFrontend: () => mobile ? "mobile" : "desktop", getBackend: () => mobile ? "android" : "linux",
     Setting, fetchSyncPost, showMessage,
     confirm: (_title: string, _message: string, yes: () => void) => { confirm = yes; },
@@ -219,6 +219,27 @@ it("honors mobile receipts across disable and reactivation and waits for readabl
 const find = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(".tt-settings " + selector)!;
 const key = (name: string) => find<HTMLInputElement>('[data-key="' + name + '"]');
 const go = (name: string) => find('nav [data-page="' + name + '"]').click();
+
+it("uses English for settings, search and save feedback without translating stored values", async () => {
+  vi.resetModules();
+  vi.stubGlobal("siyuan", { config: { lang: "en_US" } });
+  const f = fixture(false, (await import("./tool-switches")).connectTools);
+  await f.open();
+  expect(document.querySelector(".tt-settings")!.innerHTML).not.toMatch(/\p{Script=Han}/u);
+  expect(f.input("night-image-dimming").getAttribute("aria-label")).toBe("Enable Night image filter");
+  expect(key("ttl").getAttribute("aria-valuetext")).toBe("10 min");
+  const search = find<HTMLInputElement>('input[type="search"]');
+  search.value = "Exception";
+  search.dispatchEvent(new Event("input"));
+  search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  expect(find("nav [aria-current]").dataset.page).toBe("night");
+  find('[data-key=mode] [data-value=dim]').click();
+  await tick();
+  expect(f.state.choices).toEqual({ ...defaults, options: { night: { mode: "dim" } } });
+  expect(find(".tt-after figcaption").textContent).toContain("Brightness 70%");
+  expect(find("footer [role=status]").textContent).toBe("Saved on this device.");
+  f.tools.close();
+});
 
 it("searches, previews without writing, and applies one fresh edit over synced options and unknown fields", async () => {
   const f = fixture();

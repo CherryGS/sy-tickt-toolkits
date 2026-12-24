@@ -4,8 +4,11 @@ A personal SiYuan plugin for small, repetitive tasks.
 
 ## Toolkit settings
 
+The plugin follows SiYuan’s interface language at startup. Chinese variants
+use Simplified Chinese. Other languages use English.
+
 Open **TickT Toolkits** in the desktop plugin settings. Choose a tool in
-**通用** or use the search field. Each tool has a switch beside its title.
+**General** (通用) or use the search field. Each tool has a switch beside its title.
 All seven start on. Switches and ordinary preferences save automatically.
 Other devices running this version follow once SiYuan syncs plugin data.
 Resetting a page preserves its switch, individual image choices and local

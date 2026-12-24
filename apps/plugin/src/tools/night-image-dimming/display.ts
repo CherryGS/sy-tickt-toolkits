@@ -1,3 +1,4 @@
+import { t } from "../../locale";
 import { markerName } from "./address";
 import { Preferences, type Choice, type Storage, type Treatment } from "./preferences";
 
@@ -8,7 +9,11 @@ export interface NightOptions {
 }
 
 const defaults: NightOptions = { mode: "invert", level: 70, zoom: true };
-const labels = { default: "跟随默认", invert: "反色", dim: "降低亮度" };
+const labels = {
+  default: t("跟随默认", "Use default"),
+  invert: t("反色", "Invert"),
+  dim: t("降低亮度", "Dim"),
+};
 
 const note = ".protyle-wysiwyg .img img, .protyle-wysiwyg img.av__cellassetimg, " +
   ".protyle-wysiwyg .av__celltext--rich img, .protyle-preview .b3-typography img";
@@ -82,7 +87,7 @@ export class NightImages {
     const selected = this.preferences.choice(marker);
     if (!this.preferences.available(marker)) return;
     return {
-      label: `夜间图片滤镜（${labels[selected]}）`,
+      label: t(`夜间图片滤镜（${labels[selected]}）`, `Night image filter (${labels[selected]})`),
       current,
       choices: (Object.keys(labels) as Choice[]).map(choice => ({
         label: labels[choice],

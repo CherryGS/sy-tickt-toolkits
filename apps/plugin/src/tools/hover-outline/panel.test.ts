@@ -185,3 +185,18 @@ it("centers only on reveal, follows visible ancestors and clears an unknown sect
   panel.current("", false);
   expect(panel.active()).toBeUndefined();
 });
+it("uses English controls and leaves document headings unchanged", async () => {
+  vi.resetModules();
+  vi.stubGlobal("siyuan", { config: { lang: "en" } });
+  try {
+    const { createPanel } = await import("./panel");
+    const panel = createPanel({ depth: 6, folds: new Map(), jump: vi.fn(), pin: vi.fn() });
+    panel.update(data);
+    expect(panel.element.querySelector("input")!.placeholder).toBe("Search headings");
+    expect(panel.element.querySelector("[aria-pressed]")!.getAttribute("title")).toBe("Pin outline");
+    expect(panel.element.querySelector("ul")!.textContent).toContain("笔记");
+  } finally {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});

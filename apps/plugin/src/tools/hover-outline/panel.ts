@@ -1,3 +1,4 @@
+import { t } from "../../locale";
 import { filterHeadings, indexParents, setDepth, type Heading } from "./tree";
 import css from "./panel.css?inline";
 
@@ -24,24 +25,24 @@ const chevron = '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4
 export function createPanel(config: Config) {
   const element = document.createElement("nav");
   element.className = "tt-outline";
-  element.setAttribute("aria-label", "大纲");
+  element.setAttribute("aria-label", t("大纲", "Outline"));
   element.innerHTML = `
     <header>
-      <strong>大纲</strong>
-      <select aria-label="展开层级" title="展开层级">
-        <option value="" disabled>自定义</option>
-        <option value="all">全部展开</option>
+      <strong>${t("大纲", "Outline")}</strong>
+      <select aria-label="${t("展开层级", "Heading depth")}" title="${t("展开层级", "Heading depth")}">
+        <option value="" disabled>${t("自定义", "Custom")}</option>
+        <option value="all">${t("全部展开", "Expand all")}</option>
       </select>
-      <button type="button" aria-pressed="false" aria-label="固定大纲" title="固定大纲">
+      <button type="button" aria-pressed="false" aria-label="${t("固定大纲", "Pin outline")}" title="${t("固定大纲", "Pin outline")}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10M8 3l-1 9-3 3v1h16v-1l-3-3-1-9M12 16v6"/></svg>
       </button>
     </header>
     <label>
       <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-      <input type="search" placeholder="搜索标题" aria-label="搜索标题" autocomplete="off" spellcheck="false">
+      <input type="search" placeholder="${t("搜索标题", "Search headings")}" aria-label="${t("搜索标题", "Search headings")}" autocomplete="off" spellcheck="false">
     </label>
     <ul class="b3-list b3-list--background"></ul>
-    <p role="status" hidden>没有匹配的标题</p>`;
+    <p role="status" hidden>${t("没有匹配的标题", "No matching headings")}</p>`;
   const style = document.createElement("style");
   style.textContent = css;
   element.prepend(style);
@@ -50,7 +51,7 @@ export function createPanel(config: Config) {
   const search = element.querySelector("input")!;
   const list = element.querySelector("ul")!;
   const empty = element.querySelector("p")!;
-  for (let level = 1; level <= 6; level++) depth.add(new Option(`至 ${level} 级`, String(level)));
+  for (let level = 1; level <= 6; level++) depth.add(new Option(t(`至 ${level} 级`, `Level ${level}`), String(level)));
 
   let headings: Heading[] = [];
   let shown: Heading[] = [];
@@ -88,7 +89,7 @@ export function createPanel(config: Config) {
         const fold = document.createElement("button");
         fold.type = "button";
         fold.innerHTML = chevron;
-        fold.setAttribute("aria-label", (collapsed ? "展开 " : "折叠 ") + title);
+        fold.setAttribute("aria-label", (collapsed ? t("展开 ", "Expand ") : t("折叠 ", "Collapse ")) + title);
         fold.setAttribute("aria-expanded", String(!collapsed));
         fold.onclick = () => {
           folds().set(id, !collapsed);
@@ -131,7 +132,7 @@ export function createPanel(config: Config) {
   pin.onclick = () => {
     const pinned = pin.getAttribute("aria-pressed") !== "true";
     pin.setAttribute("aria-pressed", String(pinned));
-    pin.title = pinned ? "取消固定并关闭大纲" : "固定大纲";
+    pin.title = pinned ? t("取消固定并关闭大纲", "Unpin and close outline") : t("固定大纲", "Pin outline");
     pin.setAttribute("aria-label", pin.title);
     config.pin(pinned);
   };

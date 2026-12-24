@@ -1,4 +1,5 @@
 import type * as SiYuan from "siyuan";
+import { t } from "../../locale";
 import type { Details } from "../tool-details";
 import { defaults, pages, titles, tools, type Change, type Choices, type Options, type Page, type Tool, type Value } from "./options";
 import { all, keywords, layout, samples } from "./layout";
@@ -41,10 +42,11 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
   let sample = "auto";
 
   for (const id of ["memo", "move"] as const) {
-    const detail = details.get(titles[id]);
+    const detail = details.get(id);
     const slot = panel(id).querySelector<HTMLElement>(".tt-detail")!;
     const description = document.createElement("p");
-    description.textContent = detail?.description ?? "块移动验证仅支持 Windows 桌面端。";
+    description.textContent = detail?.description ?? t("块移动验证仅支持 Windows 桌面端。",
+      "Block move verification is available only on Windows desktop.");
     slot.append(description);
     if (detail) slot.append(detail.mount());
   }
@@ -72,9 +74,10 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
   function footer(status = "") {
     reset.hidden = page === "general" || !stored?.[tools[page]];
     reset.disabled = locked;
-    reset.querySelector("span")!.textContent = page === "memo" ? "还原草稿" : "恢复此页默认设置";
-    message.textContent = status || (page === "memo" ? "路径需手动保存，保存后同步到手机。" :
-      page === "move" ? "偏好自动同步，验证结果仅本机有效。" : "更改自动保存，随工作区同步。");
+    reset.querySelector("span")!.textContent = page === "memo" ? t("还原草稿", "Revert draft") : t("恢复此页默认设置", "Reset this page");
+    message.textContent = status || (page === "memo" ? t("路径需手动保存，保存后同步到手机。", "Save the path manually to sync it to your phone.") :
+      page === "move" ? t("偏好自动同步，验证结果仅本机有效。", "Preferences sync automatically. Verification is local.") :
+      t("更改自动保存，随工作区同步。", "Changes save automatically and sync with the workspace."));
   }
   function go(next: Page) {
     page = next;
@@ -95,12 +98,17 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
     const draft = id === "memo";
     const form = panel(id).querySelector("form");
     if (draft && (!form || form.querySelector("select:disabled"))) {
-      sy.showMessage("请等待闪念设置读取或保存完成后再还原草稿。");
+      sy.showMessage(t("请等待闪念设置读取或保存完成后再还原草稿。", "Wait for Quick notes to finish loading or saving before reverting the draft."));
       return;
     }
-    const note = draft ? "将恢复为上次保存的笔记本和路径，未配置时清空。不会更改手机设置。" :
-      `仅恢复「${titles[id]}」的偏好，保留功能开关${id === "night" ? "和单张图片的选择" : id === "move" ? "和兼容性验证记录" : ""}。`;
-    sy.confirm(draft ? "还原闪念草稿？" : "恢复此页默认设置？", note, () => {
+    const kept = id === "night" ? t("和单张图片的选择", " and per-image filters") :
+      id === "move" ? t("和兼容性验证记录", " and compatibility verification results") : "";
+    const note = draft ? t("将恢复为上次保存的笔记本和路径，未配置时清空。不会更改手机设置。",
+      "Restore the last saved notebook and path, or clear both if never saved. Phone settings stay unchanged.") :
+      t(`仅恢复「${titles[id]}」的偏好，保留功能开关${kept}。`,
+        `Reset only the preferences for ${titles[id]}. Keep the switch setting${kept}.`);
+    const title = draft ? t("还原闪念草稿？", "Revert the Quick notes draft?") : t("恢复此页默认设置？", "Reset this page to defaults?");
+    sy.confirm(title, note, () => {
       if (!root.isConnected || locked || page !== id || !stored?.[tools[id]]) return;
       if (draft) form?.reset();
       else save({ page: id, reset: true });
@@ -111,7 +119,8 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
     const follow = sample === "auto";
     const invert = (follow ? current.night.mode : sample) === "invert";
     get(".tt-after svg").style.filter = invert ? "invert(1)" : `brightness(${level}%)`;
-    get(".tt-after figcaption").textContent = (follow ? "跟随默认 · " : "单图指定 · ") + (invert ? "反色" : `亮度 ${level}%`);
+    get(".tt-after figcaption").textContent = (follow ? samples.auto : t("单图指定", "This image")) +
+      " · " + (invert ? t("反色", "Invert") : t(`亮度 ${level}%`, `Brightness ${level}%`));
     press(get('[data-key="sample"]'), sample);
   }
   function previewMove(move: Options["move"]) {
@@ -160,7 +169,7 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
     let count = 0;
     for (const id of pages) {
       const enabled = !!data?.[tools[id]];
-      const state = !data ? "未知" : enabled ? "已开启" : "已关闭";
+      const state = !data ? t("未知", "Unknown") : enabled ? t("已开启", "On") : t("已关闭", "Off");
       if (enabled) count++;
       const toggle = get<HTMLInputElement>(`[name="${tools[id]}"]`);
       toggle.disabled = disabled;
@@ -171,8 +180,9 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
       get(`.tt-grid [data-page="${id}"] span`).textContent = state + "  ›";
       const off = panel(id).querySelector<HTMLElement>(".tt-off")!;
       off.hidden = enabled;
-      off.textContent = !data ? status : `${titles[id]}已关闭，偏好已保留。打开右上角的开关可继续调整。` +
-        (id === "move" ? "关闭时会清除源标记并停止验证。" : "");
+      off.textContent = !data ? status : t(`${titles[id]}已关闭，偏好已保留。打开右上角的开关可继续调整。`,
+        `You’ve turned off ${titles[id]}. Your preferences are saved. Use the switch at the top right to edit them.`) +
+        (id === "move" ? t("关闭时会清除源标记并停止验证。", " Turning it off clears the source marker and stops verification.") : "");
       panel(id).querySelector<HTMLElement>(".tt-fields")!.hidden = !enabled;
       const values: Record<string, Value> = options[id];
       for (const control of controls(id)) {
@@ -183,14 +193,17 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
         showValue(control);
       }
     }
-    get(".tt-pane h2 small").textContent = data ? `已开启 ${count} / ${pages.length}` : "未知";
+    get(".tt-pane h2 small").textContent = data ?
+      t(`已开启 ${count} / ${pages.length}`, `${count} / ${pages.length} enabled`) : t("未知", "Unknown");
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-key="mode"] button')) b.disabled = disabled || !data?.[tools.night];
     press(get('[data-key="mode"]'), options.night.mode);
     previewNight();
     previewMove(options.move);
     get(".tt-tree").textContent = options.tags.code ?
-      "C - 计算机\n　├─ C1 - 编程语言\n　│　└─ C11 - Python\n　└─ C2 - 操作系统" :
-      "C - 计算机\nC1 - 编程语言\nC11 - Python\nC2 - 操作系统";
+      t("C - 计算机\n　├─ C1 - 编程语言\n　│　└─ C11 - Python\n　└─ C2 - 操作系统",
+        "C - Computers\n  ├─ C1 - Programming languages\n  │  └─ C11 - Python\n  └─ C2 - Operating systems") :
+      t("C - 计算机\nC1 - 编程语言\nC11 - Python\nC2 - 操作系统",
+        "C - Computers\nC1 - Programming languages\nC11 - Python\nC2 - Operating systems");
     footer(status);
   }
   return { root, render, go };

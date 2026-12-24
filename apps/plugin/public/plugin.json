@@ -10,7 +10,9 @@
     "default": "TickT Toolkits"
   },
   "description": {
-    "default": "Personal tools for repetitive tasks in SiYuan."
+    "default": "Personal tools for repetitive tasks in SiYuan.",
+    "zh-CN": "简化思源日常重复操作的个人工具集。",
+    "zh-TW": "简化思源日常重复操作的个人工具集。"
   },
   "readme": {
     "default": "README.md"

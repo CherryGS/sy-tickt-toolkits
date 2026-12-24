@@ -1,4 +1,5 @@
 import type { AssetReferencesData, AssetUploadData } from "siyuan";
+import { t } from "../../locale";
 import { savings, type Notice } from "./results";
 import { defaults, type AvifOptions, type Outcome } from "./selection";
 
@@ -67,9 +68,12 @@ function references(data: AssetReferencesData, target: Target, path: string, dry
   return item.references.filter(ref => ref.type !== "ocr" && ref.type !== "annotation-file").length;
 }
 
-const unused = "，可能留有未使用的 AVIF";
-const stale = "图片或编辑状态已变化，未替换引用";
-const uncertain = "无法确认引用替换结果，可能已部分替换。请先检查引用再重试" + unused;
+const unused = t("，可能留有未使用的 AVIF", " An unused AVIF file may remain.");
+const stale = t("图片或编辑状态已变化，未替换引用", "The image or editor state changed. No references were updated.");
+const uncertain = t(
+  "无法确认引用替换结果，可能已部分替换。请先检查引用再重试",
+  "Couldn’t confirm the update. Some references may have changed. Check them before retrying.",
+) + unused;
 
 export class ManualConversions {
   private readonly running = new Set<string>();
@@ -82,21 +86,25 @@ export class ManualConversions {
 }
 
 async function replace(target: Target, operations: Operations, notice: AvifOptions["notice"]): Promise<Notice | undefined> {
-  let failure = "读取或转换图片失败，未替换引用";
+  let failure = t("读取或转换图片失败，未替换引用", "Couldn’t read or convert the image. No references were updated.");
   try {
     if (!target.current()) return { text: stale, error: true };
     const result = await operations.convert();
-    if (result === "insufficient") return { text: "AVIF 体积未减小，保留原图" };
-    if (result === "unsupported" || result === "unknown") return { text: "不支持此图片，保留原图" };
-    if (result === "timeout") return { text: "转换 AVIF 超时，未替换引用", error: true };
+    if (result === "insufficient") return { text: t("AVIF 体积未减小，保留原图", "The AVIF wasn’t smaller. Kept the original.") };
+    if (result === "unsupported" || result === "unknown") {
+      return { text: t("不支持此图片，保留原图", "Unsupported image. Kept the original.") };
+    }
+    if (result === "timeout") {
+      return { text: t("转换 AVIF 超时，未替换引用", "AVIF conversion timed out. No references were updated."), error: true };
+    }
     if (typeof result === "string") return { text: failure, error: true };
     const { file, candidate } = result;
     if (!target.current()) return { text: stale, error: true };
 
-    failure = "无法确认 AVIF 上传结果，未替换引用" + unused;
+    failure = t("无法确认 AVIF 上传结果，未替换引用", "Couldn’t confirm the AVIF upload. No references were updated.") + unused;
     const path = destination(await operations.upload(candidate), candidate.name);
     if (!path || path === target.path) return { text: failure, error: true };
-    failure = "引用检查失败，未替换引用" + unused;
+    failure = t("引用检查失败，未替换引用", "Reference check failed. No references were updated.") + unused;
     if (!target.current()) return { text: stale + unused, error: true };
     const count = references(await operations.relink(path, true), target, path, true);
     if (count === undefined) return { text: failure, error: true };
@@ -108,13 +116,21 @@ async function replace(target: Target, operations: Operations, notice: AvifOptio
     const data = await operations.relink(path, false);
     const updated = references(data, target, path, false);
     if (!updated) return { text: failure, error: true };
-    if (!data.skippedNotebooks?.length && !data.unavailableAttributeViews?.length) {
-      if (notice === "errors") return;
-      if (notice === "compact") return { text: "AVIF 图片：已替换 " + updated + " 处引用，保留原图" };
-    }
-    let text = "AVIF 图片：" + savings(file.size, candidate.size) + "，已替换 " + updated + " 处引用，保留原图";
-    if (data.skippedNotebooks?.length) text += "。已跳过 " + data.skippedNotebooks.length + " 个笔记本";
-    if (data.unavailableAttributeViews?.length) text += "。" + data.unavailableAttributeViews.length + " 个数据库不可用";
+    const skipped = data.skippedNotebooks?.length;
+    const unavailable = data.unavailableAttributeViews?.length;
+    if (!skipped && !unavailable && notice === "errors") return;
+    const compact = !skipped && !unavailable && notice === "compact";
+    const reduction = compact ? "" : savings(file.size, candidate.size);
+    const refs = updated === 1 ? "reference" : "references";
+    let text = t(
+      `AVIF 图片：${compact ? "" : reduction + "，"}已替换 ${updated} 处引用，保留原图`,
+      `Updated ${updated} ${refs} to use AVIF${compact ? "" : " (" + reduction + ")"}. Kept the original.`,
+    );
+    if (skipped) text += t(`。已跳过 ${skipped} 个笔记本`, ` Skipped ${skipped} ${skipped === 1 ? "notebook" : "notebooks"}.`);
+    if (unavailable) text += t(
+      `。${unavailable} 个数据库不可用`,
+      ` ${unavailable} ${unavailable === 1 ? "database was" : "databases were"} unavailable.`,
+    );
     return { text };
   } catch {
     return { text: failure, error: true };

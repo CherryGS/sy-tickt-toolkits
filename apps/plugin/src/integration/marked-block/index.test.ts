@@ -24,7 +24,7 @@ vi.mock("./device", () => ({
 }));
 vi.mock("./runtime", () => ({ runDesktop: vi.fn() }));
 
-function setup() {
+function setup(create = connectBlockMove) {
   const items: { createActionElement(): HTMLElement }[] = [];
   const plugin = {
     name: "test", setting: { addItem: (item: typeof items[number]) => items.push(item) },
@@ -40,7 +40,7 @@ function setup() {
     return row;
   }
   return { items, config, plugin, open, connect: (options?: () => MoveOptions, settings?: () => void) =>
-    connectBlockMove(plugin as unknown as SiYuan.Plugin, sy as unknown as typeof SiYuan, options, settings) };
+    create(plugin as unknown as SiYuan.Plugin, sy as unknown as typeof SiYuan, options, settings) };
 }
 
 afterEach(() => {
@@ -65,6 +65,29 @@ it("never attaches on browsers, other platforms or read-only sessions", () => {
   expect(f.items).toHaveLength(0);
   expect(f.plugin.eventBus.on).not.toHaveBeenCalled();
   expect(runDesktop).not.toHaveBeenCalled();
+});
+
+it.runIf(process.platform === "win32")("shows English verification progress and preserves the original diagnostic", async () => {
+  vi.stubGlobal("siyuan", { config: { lang: "en" } });
+  vi.resetModules();
+  const f = setup((await import("./index")).connectBlockMove);
+  vi.stubGlobal("process", { ...process, versions: { ...process.versions, electron: "44" } });
+  const moves = f.connect()!;
+  moves.enable(true);
+  const row = await f.open();
+  const button = row.querySelector("button")!;
+  const progress = row.querySelector("progress")!;
+  expect(button.textContent).toBe("Verify block moves");
+  expect(progress.getAttribute("aria-label")).toBe("Block move verification progress");
+  vi.mocked(runDesktop).mockImplementationOnce(async (...args) => {
+    args[6]("Folded");
+    throw Error("原始错误 <E1>");
+  });
+  button.click();
+  expect(progress.getAttribute("aria-valuetext")).toBe("Verifying 8/15 · Moving a folded heading and its contents");
+  await vi.waitFor(() => expect(row.textContent).toContain("Verification failed. Block moves are disabled. 原始错误 <E1>"));
+  expect(sy.showMessage.mock.lastCall?.[0]).toBe("Block move verification failed. 原始错误 &lt;E1&gt;");
+  moves.close();
 });
 
 it.runIf(process.platform === "win32")("opens the move page, repaints a live mark and retires native confirmations", async () => {

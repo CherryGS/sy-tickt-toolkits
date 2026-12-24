@@ -1,3 +1,5 @@
+import { t } from "../../locale";
+
 export interface Notebook {
   id: string;
   name: string;
@@ -61,18 +63,18 @@ export async function applyDestination(host: Mobile) {
     if (!next || next.revision === await host.lastApplied()) return;
     const notebook = (await host.notebooks()).find(item => item.id === next.notebook);
     if (!notebook) {
-      host.report("闪念速记的笔记本不可用。请同步并打开笔记本后重启思源，或在电脑上重新选择。", true);
+      host.report(t("闪念速记的笔记本不可用。请同步并打开笔记本后重启思源，或在电脑上重新选择。", "Quick note notebook unavailable. Sync and open the notebook, then restart SiYuan or choose another notebook on desktop."), true);
       return;
     }
     await host.apply(next);
     try {
       await host.remember(next.revision);
     } catch {
-      host.report("已更新闪念速记设置，但未能记录同步状态。重启后可能再次应用。", true);
+      host.report(t("已更新闪念速记设置，但未能记录同步状态。重启后可能再次应用。", "Quick note settings updated, but the sync status could not be saved. Settings may apply again after restart."), true);
       return;
     }
-    host.report("已更新闪念速记设置，存入「" + notebook.name + "」。", false);
+    host.report(t(`已更新闪念速记设置，存入「${notebook.name}」。`, `Quick notes will now be saved to “${notebook.name}”.`), false);
   } catch {
-    host.report("未能确认闪念速记设置，请检查插件数据同步后重启思源重试。", true);
+    host.report(t("未能确认闪念速记设置，请检查插件数据同步后重启思源重试。", "Could not verify quick note settings. Check plugin data sync, then restart SiYuan to try again."), true);
   }
 }

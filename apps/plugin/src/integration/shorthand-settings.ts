@@ -1,3 +1,4 @@
+import { t } from "../locale";
 import type { Plugin } from "siyuan";
 import { applyDestination, createSettings, readDestination, selectNotebooks } from "../tools/shorthand-settings";
 import { addDetail } from "./tool-details";
@@ -73,8 +74,9 @@ export function connectShorthandSettings(plugin: Plugin, host: Host) {
   }
 
   if (frontend !== "desktop" && frontend !== "browser-desktop") return;
-  show = addDetail(plugin.setting, "闪念速记",
-    "保存后，每台启用此功能的手机都会在同步后覆盖一次闪念速记笔记本和路径，包括手机上新改的设置。关闭窗口会放弃未保存的更改。",
+  show = addDetail(plugin.setting, "memo",
+    t("保存后，每台启用此功能的手机都会在同步后覆盖一次闪念速记笔记本和路径，包括手机上新改的设置。关闭窗口会放弃未保存的更改。",
+      "After syncing, each phone with this feature enabled will overwrite its quick note notebook and path once, including any recent edits on the phone. Closing this window discards unsaved changes."),
     () => createSettings({
       ...store,
       session: () => active?.signal,
