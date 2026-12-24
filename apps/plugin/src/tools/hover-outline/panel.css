@@ -1,0 +1,56 @@
+.tt-outline {
+  --accent: var(--b3-theme-primary);
+  --muted: var(--b3-theme-on-surface);
+  --hover: var(--b3-list-hover, #8882);
+  --active: color-mix(in srgb, var(--accent) 13%, var(--b3-theme-background));
+  position: fixed; z-index: 1000; box-sizing: border-box;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--b3-theme-background); color: var(--b3-theme-on-background);
+  border: 1px solid var(--b3-border-color); border-radius: var(--b3-border-radius-b, 8px);
+  box-shadow: var(--b3-dialog-shadow, 0 5px 20px #0002);
+  font: 14px/1.5 var(--b3-font-family); cursor: default; user-select: none;
+  & * { box-sizing: border-box; }
+  & svg {
+    width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+  }
+  & :is(button, select, input) {
+    font: inherit; color: inherit; background: transparent; min-width: 0;
+    padding: 0; margin: 0; border: none; border-radius: 5px;
+  }
+  & :is(button, select) { cursor: pointer; height: 26px; }
+  & :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  & header, & label { display: flex; align-items: center; }
+  & header { flex: none; gap: 6px; margin: 8px 9px 7px 14px; }
+  & strong { font-weight: 600; flex: 1; white-space: nowrap; }
+  & select { color: var(--muted); padding: 0 4px; font-size: 13px; }
+  & option { color: var(--b3-theme-on-background); background: var(--b3-theme-background); }
+  & button:not([data-id]) {
+    flex: none; width: 26px; color: var(--muted); display: grid; place-items: center;
+  }
+  & :is(header button, select):hover { background: var(--hover); }
+  & button[aria-pressed="true"] { background: var(--active); color: var(--accent); }
+  & label {
+    flex: none; margin: 0 10px 7px; padding: 0 8px; gap: 7px; height: 30px;
+    background: var(--b3-theme-surface); border-radius: 6px; cursor: text;
+  }
+  & label:focus-within { outline: 1px solid var(--accent); }
+  & label svg, & input::placeholder, & p { color: var(--muted); }
+  & input { flex: 1; height: 100%; outline: none; font-size: 13px; }
+  & ul {
+    position: relative; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    margin: 0; padding: 0 0 6px; list-style: none;
+  }
+  & button[aria-expanded="true"] svg { transform: rotate(90deg); }
+  & button[aria-expanded]:hover { background: var(--hover); color: inherit; }
+  & button[data-id] {
+    flex: 1; text-align: start; overflow: hidden; white-space: nowrap;
+    text-overflow: ellipsis; padding-inline-end: 7px;
+  }
+  & button[data-id]:only-child { margin-inline-start: 26px; }
+  & button[data-id]::before {
+    content: "H" attr(data-level); display: inline-block; margin-inline-end: 8px;
+    color: var(--muted); font-size: 11px; font-weight: 500; vertical-align: 1px;
+  }
+  & p { margin: 16px auto; font-size: 13px; }
+}

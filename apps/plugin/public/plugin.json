@@ -1,0 +1,23 @@
+{
+  "name": "sy-tickt-toolkits",
+  "author": "TickT",
+  "url": "https://github.com/CherryGS/sy-tickt-toolkits",
+  "version": "0.1.0",
+  "minAppVersion": "3.9.0",
+  "backends": ["all"],
+  "frontends": ["all"],
+  "disabledInPublish": true,
+  "displayName": {
+    "default": "TickT Toolkits"
+  },
+  "description": {
+    "default": "Personal tools for repetitive tasks in SiYuan.",
+    "zh-CN": "简化思源日常重复操作的个人工具集。",
+    "zh-TW": "简化思源日常重复操作的个人工具集。"
+  },
+  "readme": {
+    "default": "README.md",
+    "zh-CN": "README_zh_CN.md",
+    "zh-TW": "README_zh_CN.md"
+  }
+}
