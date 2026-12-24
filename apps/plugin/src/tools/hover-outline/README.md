@@ -1,0 +1,27 @@
+# Hover outline
+
+Use the desktop editor's native block slider or arrows to browse and jump
+to headings in that editor. The panel overlays text without changing the
+note or dock. Start with the [interaction contract](../../../../../project-doc/design/webui/hover-outline/summary.md)
+and [tool index](../../../TOOLS.md).
+
+- [Workspace switches](../../integration/tool-switches.ts) connect the
+  [SiYuan adapter](../../integration/hover-outline/index.ts) through the [public entry](index.ts).
+  Check the adapter for editor eligibility, ownership, live heading and
+  location requests, panel placement and native navigation.
+- [Session](session.ts) coordinates hover timing, dismissal, temporary
+  pinning, cancellation and per-document memory in the current window.
+  [Panel](panel.ts) uses SiYuan's list and focused row classes for heading
+  highlights. Keep [scoped styles](panel.css) for the overlay and controls.
+  The session mounts and positions the panel before requesting initial
+  location. Later location changes update the highlight without scrolling.
+- [Tree operations](tree.ts) use heading levels for bulk expansion and
+  hierarchy for context. The session supplies browsing folds by ID. A missing
+  entry uses the initial depth. Search has its own temporary folds and
+  restores the previous browsing position when cleared.
+
+Run `pnpm --dir apps/plugin test hover-outline` for [panel](panel.test.ts),
+[session](session.test.ts) and [host](../../integration/hover-outline/)
+checks, then `pnpm check`. In a disposable desktop workspace, verify split
+views of one document, unloaded headings, native navigation controls,
+focus, search, pinning and Escape.
