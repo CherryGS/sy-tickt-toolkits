@@ -111,8 +111,8 @@ export async function readDocument({ root, notebook, ids }: Selection, post: Pos
   return template.content;
 }
 
-export async function evidence(selection: Selection, post: Post) {
-  const tree = await readDocument(selection, post);
+export async function evidence(selection: Selection, post: Post, snapshot?: DocumentFragment) {
+  const tree = snapshot ?? await readDocument(selection, post);
   const blocks = find(tree, selection.ids);
   const groups = await Promise.all(blocks.map(async block => {
     check(block.parentNode === blocks[0]!.parentNode);
@@ -157,6 +157,14 @@ export function live(ctx: Context, original: Selection, saved: Evidence) {
       // The live renderer adds incoming-reference counts to the block IAL,
       // including nested blocks, while getBlockDOM omits these derived badges.
       const copy = canonical(element);
+      // After native undo, SiYuan can leave the previous timestamp in
+      // the editor. Compare content against the saved timestamp on this
+      // clone only. The full saved signature still detects later changes.
+      const updated = block.getAttribute("updated");
+      const rendered = copy.getAttribute("updated");
+      if (updated && rendered && /^\d{14}$/.test(updated) && /^\d{14}$/.test(rendered) && rendered < updated) {
+        copy.setAttribute("updated", updated);
+      }
       copy.removeAttribute("refcount");
       copy.querySelectorAll("[data-node-id][refcount]").forEach(child => child.removeAttribute("refcount"));
       for (const name of Array.from(copy.style)) {
@@ -181,6 +189,20 @@ export function live(ctx: Context, original: Selection, saved: Evidence) {
     }
   }
   return editor;
+}
+
+// A partial editor can still expose an unsaved change. Verify the loaded
+// subset before distinguishing missing pages from a stale original.
+export function checkLoaded(protyle: any, original: Selection, saved: Evidence) {
+  const editor: HTMLElement = protyle.wysiwyg.element;
+  if (!editor.isConnected || protyle.block.rootID !== original.root) return false;
+  const loaded = new Set(Array.from(editor.querySelectorAll<HTMLElement>(selector), node => node.dataset.nodeId));
+  const ids = original.ids.filter(key => loaded.has(key));
+  if (ids.length) {
+    const blocks = saved.blocks.filter(node => loaded.has(id(node)));
+    live({ protyle, blocks: find(editor, ids) }, { ...original, ids }, { ...saved, blocks });
+  }
+  return ids.length === original.ids.length;
 }
 
 export function sourceEditor(protyle: any, original: Selection, saved: Evidence) {

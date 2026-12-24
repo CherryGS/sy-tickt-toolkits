@@ -38,12 +38,19 @@ On Windows desktop, open **块移动** in the plugin settings and choose
 and return to see progress. Each desktop needs its own successful check
 after a version change.
 
-Select blocks and choose **插件 → 标记为移动源** from the block menu.
+Select blocks and choose **插件 → 块移动 → 标记为移动源** from the block menu.
+To collect more top-level paragraphs or headings in that document, use
+**追加到移动源**. Ctrl-select a group to add several at once. A mixed group
+adds only new blocks. Select only marked blocks to use **从移动源移除**.
+Removing the last one cancels the mark. Keep the whole set loaded in one
+editor while revising it. A single list item can only travel on its own.
+The final move follows document order, including across documents.
+
 By default, an amber bar and tint identify each selected source. You can
 change the color and fill opacity or hide the highlight while keeping the selection.
 These marks leave the note unchanged. A folded heading carries its hidden
 section and a list item carries its children. In the same window, open a
-target block's menu and choose **移动到此块前** or **移动到此块后**.
+target block's **插件 → 块移动** submenu and choose **移动到此块前** or **移动到此块后**.
 Moves start immediately by default. You can require confirmation for
 cross-document moves or for every move. Cancel to keep the selection.
 You can mute success messages. Warnings still appear. Use SiYuan's undo

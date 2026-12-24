@@ -25,14 +25,14 @@ function finish(element: HTMLElement, transfer: DataTransfer) {
   }
 }
 
-export function start({ protyle, blocks }: Context, ids: string[]) {
+export function start({ protyle, blocks }: Context, ids: string[], menuBlocks: HTMLElement[]) {
   const editor: HTMLElement = protyle.wysiwyg.element;
   const gutter: HTMLElement = protyle.gutter.element;
   const first = blocks[0]!;
-  const selection = Array.from(editor.querySelectorAll("." + selected));
-  const single = blocks.length === 1 && !selection.length;
+  const selection = Array.from(editor.querySelectorAll<HTMLElement>("." + selected));
+  const single = menuBlocks.length === 1 && !selection.length;
   if (!gutter.isConnected || window.siyuan.dragElement ||
-    (!single && (selection.length !== blocks.length || selection.some((item, i) => item !== blocks[i])))) {
+    (!single && (selection.length !== menuBlocks.length || selection.some((item, i) => item !== menuBlocks[i])))) {
     throw new Error("Selection changed");
   }
 
@@ -52,8 +52,13 @@ export function start({ protyle, blocks }: Context, ids: string[]) {
     temporary.append(handle);
     gutter.append(temporary);
   }
-  if (single) first.classList.add(selected);
+  // SiYuan serializes the editor's selection on dragstart. Project only
+  // during this synchronous gesture, without changing the user's selection.
+  const prior = new Set(selection);
+  const projected = new Set(blocks);
   try {
+    for (const node of prior) if (!projected.has(node)) node.classList.remove(selected);
+    for (const node of projected) if (!prior.has(node)) node.classList.add(selected);
     const started = dispatch(handle, "dragstart", transfer);
     const types = Array.from(transfer.types);
     const key = types.find(type => type.startsWith(gutterType));
@@ -74,7 +79,8 @@ export function start({ protyle, blocks }: Context, ids: string[]) {
       finish(handle, transfer);
     } finally {
       temporary?.remove();
-      if (single) first.classList.remove(selected);
+      for (const node of projected) if (!prior.has(node)) node.classList.remove(selected);
+      for (const node of prior) node.classList.add(selected);
     }
   }
 }

@@ -9,7 +9,9 @@ and ambiguous selections are excluded.
 
 - The [adapter](../../integration/marked-block/index.ts) mounts compatibility
   verification in the block move settings page. The native block menu can
-  open that page directly. The adapter also binds SiYuan confirmation and
+  open that page directly. The adapter groups editing commands under
+  **插件 → 块移动** with `iconMove` and keeps verification and busy entries
+  at the plugin level. It also binds SiYuan confirmation and
   toasts. A temporary screen stylesheet highlights selected IDs in editor
   tabs without adding attributes to serialized block HTML. Call `refresh()`
   on a preference change to repaint or hide the highlight while retaining
@@ -25,7 +27,10 @@ and ambiguous selections are excluded.
   Choose success feedback at dispatch and always report uncertain outcomes
   in the live session. Never retry an unconfirmed native drop.
 - [engine.ts](engine.ts) combines [saved and live checks](evidence.ts)
-  with [SiYuan gutter gestures](drag.ts). It keeps the host transfer
+  with [SiYuan gutter gestures](drag.ts). Revisions check the original
+  signature before updating a same-document set. Use one saved tree for
+  both checks. The native selection is restored immediately after capturing
+  the revised drag. The engine keeps the host transfer
   payload in memory, including the editor HTML. No personal content is
   written to the verification record.
 - [eligibility.ts](eligibility.ts) defines the version key. Bump the

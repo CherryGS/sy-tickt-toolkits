@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { capture, place, type Post } from "./engine";
+import { capture, place, revise, type Post } from "./engine";
 
 const ids = Array.from({ length: 14 }, (_, i) => "20261221000000-" + String(i).padStart(7, "0"));
 const notebook = ids[0]!;
@@ -312,4 +312,117 @@ it.each(["missing", "copied", "partial", "error"])("reports %s saved evidence as
   expect(await result).toBe("uncertain");
   expect(submit).toHaveBeenCalledTimes(1);
   expect(state.onDrop).toHaveBeenCalledTimes(1);
+});
+
+const selected = "protyle-wysiwyg--select";
+
+it("rebuilds a single ordered payload across mixed additions and removals and restores native selection", async () => {
+  const { src, state, post, docs, submit } = fixture();
+  const mark = await capture(src.ctx(5), post);
+  const mixed = src.ctx(3, 4, 5);
+  const added = await revise(mark, mixed, "add", post);
+  if (typeof added === "string") throw Error(added);
+  expect(added.ids).toEqual([ids[3], ids[4], ids[5]]);
+  expect(mark.ids).toEqual([ids[5]]);
+  expect(await revise(added, mixed, "add", post)).toBe(added);
+  mixed.blocks.forEach(node => node.classList.remove(selected));
+  const middle = src.ctx(4);
+  middle.blocks[0]!.classList.add(selected);
+  const reduced = await revise(added, middle, "remove", post);
+  if (typeof reduced === "string") throw Error(reduced);
+  expect(reduced.ids).toEqual([ids[3], ids[5]]);
+  expect(Array.from(src.element.querySelectorAll("." + selected))).toEqual(middle.blocks);
+  expect(state.onDrop).not.toHaveBeenCalled();
+  middle.blocks[0]!.classList.remove(selected);
+  state.edge = "dragover__bottom";
+  state.onDrop.mockImplementation(() => { docs[root] = b + d + a + c; });
+  expect(await place(reduced, src.ctx(6), "after", post, submit)).toBe("moved");
+  expect(submit).toHaveBeenCalledOnce();
+  expect(state.onDrop).toHaveBeenCalledOnce();
+  const payload = JSON.parse(state.onDrop.mock.calls[0]![1]);
+  expect(payload.ids).toEqual([ids[3], ids[5]]);
+});
+
+it("rejects a different source and a missing page, then allows another addition", async () => {
+  const { src, dst, post } = fixture();
+  const mark = await capture(src.ctx(3), post);
+  expect(await revise(mark, dst.ctx(7), "add", post)).toBe("invalid");
+  const node = src.ctx(3).blocks[0]!;
+  node.remove();
+  expect(await revise(mark, src.ctx(6), "add", post)).toBe("incomplete");
+  src.element.prepend(node);
+  expect(await revise(mark, src.ctx(6), "add", post)).toMatchObject({ ids: [ids[3], ids[6]] });
+  expect(await revise(mark, src.ctx(3), "remove", post)).toBe("empty");
+});
+
+it("does not bless a changed original even on duplicate addition, removal or live-only edits", async () => {
+  const { src, post, docs } = fixture();
+  const mark = await capture(src.ctx(3), post);
+  docs[root] = paragraph(3, "Edited") + b + c + d;
+  for (const kind of ["add", "remove"] as const) {
+    expect(await revise(mark, src.ctx(3), kind, post)).toBe("source");
+  }
+  docs[root] = b + a + c + d;
+  expect(await revise(mark, src.ctx(5), "add", post)).toBe("source");
+  docs[root] = a + b + c + d;
+  src.ctx(3).blocks[0]!.textContent = "Unsaved";
+  expect(await revise(mark, src.ctx(5), "add", post)).toBe("source");
+});
+
+it("rejects hidden edits and overlapping travel with a folded section", async () => {
+  const { src, post, docs, sections } = fixture(heading(3) + b + c + heading(6));
+  sections[ids[3]!] = [ids[4]!, ids[5]!];
+  sections[ids[6]!] = [];
+  const mark = await capture(src.ctx(3), post);
+  expect(await revise(mark, src.ctx(4), "add", post)).toBe("invalid");
+  expect(await revise(mark, src.ctx(6), "add", post)).toMatchObject({ ids: [ids[3], ids[6]], folded: true });
+  docs[root] = heading(3) + paragraph(4, "Changed") + c + heading(6);
+  expect(await revise(mark, src.ctx(6), "add", post)).toBe("source");
+});
+
+it("restores the menu selection when native capture rejects a revised set", async () => {
+  const { src, post, state } = fixture();
+  const mark = await capture(src.ctx(6), post);
+  const next = src.ctx(3, 5);
+  state.transfer = data => ({ ...data, ids: data.ids.slice(1) });
+  expect(await revise(mark, next, "add", post)).toBe("invalid");
+  expect(Array.from(src.element.querySelectorAll("." + selected))).toEqual(next.blocks);
+  expect(window.siyuan.dragElement).toBeUndefined();
+  expect(src.gutter.childElementCount).toBe(0);
+  expect(state.onDrop).not.toHaveBeenCalled();
+});
+
+it("accepts an older rendered timestamp after undo without weakening saved or live checks", async () => {
+  const timestamp = "20261221000001";
+  const source = a.replace("data-type=", 'updated="' + timestamp + '" data-type=') + b;
+  const { src, docs, post } = fixture(source);
+  const live = src.ctx(3).blocks[0]!;
+  live.setAttribute("updated", "20261221000000");
+  const mark = await capture(src.ctx(3), post);
+  expect(live.getAttribute("updated")).toBe("20261221000000");
+  expect(await revise(mark, src.ctx(4), "add", post)).toMatchObject({ ids: [ids[3], ids[4]] });
+  docs[root] = source.replace(timestamp, "20261221000002");
+  expect(await revise(mark, src.ctx(4), "add", post)).toBe("source");
+  docs[root] = source;
+  live.setAttribute("updated", "20261221000003");
+  await expect(capture(src.ctx(3), post)).rejects.toThrow();
+  live.setAttribute("updated", "20261221000000");
+  live.textContent = "Unsaved edit";
+  expect(await revise(mark, src.ctx(4), "add", post)).toBe("source");
+});
+
+it("rejects adding to a list item and allows removing it", async () => {
+  const { src, post } = fixture(list(8, item(3, b) + item(5, d)) + e);
+  const itemMark = await capture(src.ctx(3), post);
+  expect(await revise(itemMark, src.ctx(5), "add", post)).toBe("invalid");
+  expect(await revise(itemMark, src.ctx(7), "add", post)).toBe("invalid");
+  expect(await revise(itemMark, src.ctx(3), "remove", post)).toBe("empty");
+});
+
+it("checks loaded parts even if another source block is outside the current page", async () => {
+  const { src, post } = fixture();
+  const mark = await capture(src.ctx(3, 5), post);
+  src.ctx(3).blocks[0]!.remove();
+  src.ctx(5).blocks[0]!.textContent = "Unsaved";
+  expect(await revise(mark, src.ctx(6), "add", post)).toBe("source");
 });

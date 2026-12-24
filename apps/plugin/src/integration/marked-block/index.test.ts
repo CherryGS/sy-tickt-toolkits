@@ -5,7 +5,7 @@ import { connectBlockMove } from "./index";
 import { runDesktop } from "./runtime";
 import { capture, place, type Mark, type MoveOptions } from "../../tools/marked-block-move";
 
-vi.mock("../../tools/marked-block-move/engine", () => ({ capture: vi.fn(), place: vi.fn() }));
+vi.mock("../../tools/marked-block-move/engine", () => ({ capture: vi.fn(), revise: vi.fn(), place: vi.fn() }));
 const sy = {
   Constants: { SIYUAN_VERSION: "3.9.0" },
   getFrontend: vi.fn(() => "desktop"),
@@ -79,36 +79,55 @@ it.runIf(process.platform === "win32")("opens the move page, repaints a live mar
   const block = document.createElement("div");
   block.dataset.type = "NodeParagraph";
   block.dataset.nodeId = "20261224000000-0000001";
-  element.append(block);
+  const target = document.createElement("div");
+  target.dataset.type = "NodeParagraph";
+  target.dataset.nodeId = "20261224000000-0000004";
+  element.append(block, target);
   document.body.append(element);
   const protyle = { wysiwyg: { element }, notebookId: "20261224000000-0000002", block: { rootID: "20261224000000-0000003" } };
-  function menu() {
-    const items: { label: string; click(): void }[] = [];
+  type MenuItem = { label: string; icon?: string; type?: string; click?(): void; submenu?: MenuItem[] };
+  function menu(candidate = block) {
+    const items: MenuItem[] = [];
     const menu = { addItem: (item: typeof items[number]) => items.push(item) };
-    f.plugin.eventBus.on.mock.calls[0]![1]({ detail: { menu, protyle, blockElements: [block] } });
+    f.plugin.eventBus.on.mock.calls[0]![1]({ detail: { menu, protyle, blockElements: [candidate] } });
     return items;
   }
-  menu()[0]!.click();
+  function commands(candidate = block) {
+    const items = menu(candidate);
+    expect(items).toMatchObject([{ label: "块移动", icon: "iconMove", type: "submenu" }]);
+    return items[0]!.submenu!;
+  }
+  const shortcut = menu();
+  expect(shortcut).toMatchObject([{ label: "块移动需验证…", icon: "iconMove" }]);
+  expect(shortcut[0]?.submenu).toBeUndefined();
+  shortcut[0]!.click!();
   expect(settings).toHaveBeenCalledOnce();
   expect(runDesktop).not.toHaveBeenCalled();
   vi.mocked(runDesktop).mockResolvedValueOnce(undefined);
   row.querySelector("button")!.click();
   await vi.waitFor(() => expect(row.textContent).toContain("验证通过"));
-  vi.mocked(capture).mockResolvedValueOnce({ ids: [block.dataset.nodeId], root: protyle.block.rootID } as Mark);
-  menu()[0]!.click();
+  vi.mocked(capture).mockResolvedValueOnce({
+    ids: [block.dataset.nodeId], root: protyle.block.rootID, notebook: protyle.notebookId, item: false,
+  } as Mark);
+  expect(commands().map(item => item.label)).toEqual(["标记为移动源"]);
+  commands()[0]!.click!();
   await vi.waitFor(() => expect(document.head.textContent).toContain("#e69a26"));
   options.mark = false;
   moves.refresh();
   expect(document.head.textContent).not.toContain(block.dataset.nodeId);
-  expect(menu()[0]!.label).toContain("移动到此块前");
+  expect(commands().map(item => item.label)).toContain("从移动源移除");
+  expect(commands(target).map(item => item.label)).toContain("追加到移动源");
+  expect(commands().some(item => item.label.startsWith("移动到"))).toBe(false);
+  const placement = (label: string) => commands(target).find(item => item.label.startsWith(label));
+  expect(placement("移动到此块前")).toBeDefined();
   Object.assign(options, { mark: true, color: "#cafeba", alpha: 50 });
   moves.refresh();
   expect(document.head.textContent).toContain("#cafeba80");
-  menu()[0]!.click();
+  placement("移动到此块前")!.click!();
   expect(sy.confirm).toHaveBeenCalledOnce();
   sy.confirm.mock.calls[0]![3]!({} as SiYuan.Dialog);
-  await vi.waitFor(() => expect(menu()[0]!.label).toContain("移动到此块前"));
-  menu()[1]!.click();
+  await vi.waitFor(() => expect(placement("移动到此块前")).toBeDefined());
+  placement("移动到此块后")!.click!();
   moves.close();
   sy.confirm.mock.calls[1]![2]!();
   moves.refresh();
@@ -135,13 +154,15 @@ it.runIf(process.platform === "win32")("keeps a single check across settings reo
   const reopened = (await f.open()).querySelector("button")!;
   const bar = reopened.parentElement!.querySelector("progress")!;
   expect(bar.hidden).toBe(false);
-  expect(bar.max).toBe(9);
+  expect(bar.max).toBe(10);
   expect(bar.value).toBe(3);
-  expect(reopened.parentElement!.textContent).toContain("4/9 · 跨文档移动连续块");
+  expect(reopened.parentElement!.textContent).toContain("4/10 · 跨文档移动连续块");
   progress("Single");
   expect(bar.value).toBe(3);
+  progress("Incremental");
+  expect(reopened.parentElement!.textContent).toContain("7/10 · 追加、移除并跨文档移动选中块");
   progress("finish");
-  expect(bar.value).toBe(8);
+  expect(bar.value).toBe(9);
   expect(reopened.parentElement!.textContent).not.toContain("验证通过");
   expect(reopened.disabled).toBe(true);
   reopened.click();
@@ -168,11 +189,11 @@ it.runIf(process.platform === "win32")("hides progress on failure and starts a r
     throw Error("测试中断");
   }).mockResolvedValueOnce(undefined);
   button.click();
-  expect(bar.value).toBe(6);
+  expect(bar.value).toBe(7);
   await vi.waitFor(() => expect(row.textContent).toContain("测试中断"));
   expect(bar.hidden).toBe(true);
   button.click();
-  expect(row.textContent).toContain("1/9 · 准备临时工作空间");
+  expect(row.textContent).toContain("1/10 · 准备临时工作空间");
   expect(bar.value).toBe(0);
   await vi.waitFor(() => expect(row.textContent).toContain("验证通过"));
   expect(bar.hidden).toBe(true);

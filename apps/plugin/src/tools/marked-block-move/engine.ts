@@ -1,5 +1,5 @@
 import { drop, start } from "./drag";
-import { destination, evidence, identify, live, readDocument, sourceEditor } from "./evidence";
+import { checkLoaded, destination, evidence, identify, live, readDocument, sourceEditor, type Selection } from "./evidence";
 
 export type Post = (path: string, body: Record<string, unknown>) => Promise<any>;
 export type Context = { protyle: any, blocks: HTMLElement[] };
@@ -7,6 +7,7 @@ export type Mark = {
   ids: string[];
   folded: boolean;
   nested: boolean;
+  item: boolean;
   root: string;
   notebook: string;
   signature: string;
@@ -29,11 +30,64 @@ async function bounded<T>(read: Promise<T>, ms = 5000) {
 export async function capture(ctx: Context, post: Post): Promise<Mark> {
   const selection = identify(ctx);
   const saved = await bounded(evidence(selection, post));
+  return snapshot(ctx, selection, saved);
+}
+
+function snapshot(ctx: Context, selection: Selection, saved: Awaited<ReturnType<typeof evidence>>,
+  menuBlocks = ctx.blocks): Mark {
   live(ctx, selection, saved);
-  const payload = start(ctx, selection.ids);
+  const payload = start(ctx, selection.ids, menuBlocks);
   live(ctx, selection, saved);
-  const { folded, nested, signature } = saved;
-  return { ...selection, folded, nested, signature, payload, editor: new WeakRef(ctx.protyle) };
+  const { folded, nested, signature, item } = saved;
+  return { ...selection, folded, nested, item, signature, payload, editor: new WeakRef(ctx.protyle) };
+}
+
+type Revision = Mark | "source" | "invalid" | "incomplete" | "empty";
+
+export async function revise(mark: Mark, ctx: Context, kind: "add" | "remove", post: Post): Promise<Revision> {
+  let failure: Revision = "source";
+  try {
+    const saved = await bounded(evidence(mark, post));
+    if (saved.signature !== mark.signature) return "source";
+    const checkOld = () => {
+      const original = mark.editor.deref();
+      if (original && original !== ctx.protyle) checkLoaded(original, mark, saved);
+      return checkLoaded(ctx.protyle, mark, saved);
+    };
+    const complete = checkOld();
+    failure = "invalid";
+    const candidate = identify(ctx);
+    if (candidate.root !== mark.root || candidate.notebook !== mark.notebook) return "invalid";
+    if (!complete) return "incomplete";
+    const ids = new Set(mark.ids);
+    for (const id of candidate.ids) {
+      if (kind === "remove") {
+        if (!ids.delete(id)) return "invalid";
+      } else ids.add(id);
+    }
+    if (!ids.size) return "empty";
+    if (kind === "add" && ids.size === mark.ids.length) return mark;
+    if (mark.item || ctx.blocks[0]!.dataset.type === "NodeListItem") return "invalid";
+
+    // Resolve in document order. evidence() checks this exact order and
+    // rejects overlapping folded sections against the original snapshot.
+    const editor: HTMLElement = ctx.protyle.wysiwyg.element;
+    const blocks = Array.from(editor.querySelectorAll<HTMLElement>("[data-node-id]"))
+      .filter(node => ids.has(node.dataset.nodeId!));
+    if (blocks.length !== ids.size) return "invalid";
+    const combined = { protyle: ctx.protyle, blocks };
+    const selection = identify(combined);
+    const next = await bounded(evidence(selection, post, saved.tree));
+    failure = "source";
+    if (!checkOld()) return "incomplete";
+    failure = "invalid";
+    const current = identify(ctx);
+    if (current.ids.join() !== candidate.ids.join() || current.root !== candidate.root ||
+        current.notebook !== candidate.notebook) return "invalid";
+    return snapshot(combined, selection, next, ctx.blocks);
+  } catch {
+    return failure;
+  }
 }
 
 type Result = "moved" | "target" | "source" | "unavailable" | "uncertain";

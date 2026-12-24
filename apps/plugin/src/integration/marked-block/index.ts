@@ -15,6 +15,7 @@ const labels: Record<Stage, string> = {
   Open: "跨文档移动连续块",
   Closed: "关闭源文档后移动不连续块",
   Edited: "拦截已修改的源块",
+  Incremental: "追加、移除并跨文档移动选中块",
   Folded: "移动折叠标题及其内容",
   Nested: "移动含子项的列表项",
   finish: "关闭桌面并清理临时文件",
@@ -139,7 +140,13 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
     });
   function open({ detail }: CustomEvent<BlockMenu>) {
     const ctx = { protyle: detail.protyle, blocks: Array.from(detail.blockElements) };
-    for (const item of tool.menu(ctx)) detail.menu.addItem(item);
+    const items = tool.menu(ctx);
+    if (!items[0]) return;
+    const { standalone, ...entry } = items[0];
+    const icon = "iconMove";
+    detail.menu.addItem(standalone ? { ...entry, icon } : {
+      label: "块移动", icon, type: "submenu", submenu: items,
+    });
   }
   const recheck = () => { tool.passed(); render?.(); };
   function enable(value: boolean) {

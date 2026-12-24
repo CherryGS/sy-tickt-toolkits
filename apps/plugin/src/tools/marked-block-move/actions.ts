@@ -1,4 +1,4 @@
-import { capture, place, type Context, type Mark, type Post } from "./engine";
+import { capture, place, revise, type Context, type Mark, type Post } from "./engine";
 import { identify, type Selection } from "./evidence";
 import { currentPass, verify, type Store } from "./eligibility";
 
@@ -25,7 +25,7 @@ export interface Controls {
   check(key: string): Promise<void>;
 }
 
-export type Action = { label: string; click?: () => void; disabled?: boolean };
+export type Action = { label: string; click?: () => void; disabled?: boolean; standalone?: true };
 
 export function actions(host: Controls) {
   let source: { mark: Mark; pass: string } | undefined;
@@ -84,8 +84,9 @@ export function actions(host: Controls) {
     let original: Selection;
     try { original = identify(ctx); } catch { return []; }
     const token = pass();
-    if (busy === "move") return [{ label: "正在处理块移动…", disabled: true }];
+    if (busy === "move") return [{ standalone: true, label: "正在处理块移动…", disabled: true }];
     if (busy || !token) return [{
+      standalone: true,
       label: busy ? "块移动验证中…" : "块移动需验证…",
       click() { if (active()) host.settings(); },
     }];
@@ -111,18 +112,29 @@ export function actions(host: Controls) {
       } else report("菜单已过期，请重新打开块菜单", true);
     }
 
+    function invalidSource() {
+      setSource();
+      report("源块已变化或无法核实，请重新标记", true);
+    }
+    function marked(mark: Mark, prefix: string) {
+      setSource({ mark, pass: token });
+      const extra = (mark.folded ? "，折叠内容将一起移动" : "") + (mark.nested ? "，子项将一起移动" : "");
+      report(prefix + mark.ids.length + " 个选中块" + extra + "，请在目标块菜单中选择位置");
+    }
+
     let used = false;
-    const perform = async (kind: "capture" | "before" | "after") => {
+    const perform = async (kind: "capture" | "add" | "remove" | "before" | "after") => {
       if (used || busy || !same()) return stale();
       used = true;
       busy = "move";
       host.refresh();
+      const moving = kind === "before" || kind === "after";
       let submitted = false;
       let notifySuccess = true;
       const uncertain = () => report("移动结果未确认，标记已清除，请先检查原位置和目标位置", true);
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        if (kind !== "capture" && previous) {
+        if (moving && previous) {
           const cross = previous.mark.root !== original.root;
           const mode = host.options().confirm;
           if (mode === "always" || (cross && mode === "cross")) {
@@ -135,7 +147,7 @@ export function actions(host: Controls) {
           }
         }
         timer = setTimeout(() => {
-          if (submitted || active()) report(kind === "capture" ? "正在核对源块…" : "正在处理块移动…");
+          if (submitted || active()) report(moving ? "正在处理块移动…" : "正在核对源块…");
         }, 1000);
         await host.store.exclusive(async () => {
           if (!same()) return stale();
@@ -143,9 +155,7 @@ export function actions(host: Controls) {
             try {
               const mark = await capture(ctx, host.post);
               if (!same()) return stale();
-              setSource({ mark, pass: token });
-              const extra = (mark.folded ? "，折叠内容将一起移动" : "") + (mark.nested ? "，子项将一起移动" : "");
-              report((previous ? "已改为标记 " : "已标记 ") + mark.ids.length + " 个选中块" + extra + "，请在目标块菜单中选择位置");
+              marked(mark, previous ? "已改为标记 " : "已标记 ");
             } catch {
               if (!same()) return stale();
               report("无法确认所选块，请重新选择" + (previous ? "。已保留原标记" : ""), true);
@@ -153,6 +163,26 @@ export function actions(host: Controls) {
             return;
           }
           if (!previous) return;
+          if (!moving) {
+            const result = await revise(previous.mark, ctx, kind, host.post);
+            if (result === "source") {
+              if (active() && source === previous && token === pass()) return invalidSource();
+              return stale();
+            }
+            if (!same()) return stale();
+            if (result === "empty") {
+              setSource();
+              return report("已取消全部移动标记");
+            }
+            if (result === "incomplete") {
+              return report("请在同一编辑器中加载全部源块后重试，已保留原标记", true);
+            }
+            if (result === "invalid") {
+              const verb = kind === "add" ? "追加" : "移除";
+              return report("无法" + verb + "所选块，已保留原标记", true);
+            }
+            return marked(result, kind === "add" ? "已追加，现有 " : "已移除，剩余 ");
+          }
           const result = await place(previous.mark, ctx, kind, host.post, () => {
             if (submitted || !same()) return false;
             notifySuccess = host.options().toast;
@@ -167,8 +197,7 @@ export function actions(host: Controls) {
           }
           if (!active() || token !== pass() || result === "unavailable") return stale();
           if (result === "target") return report("此处无法移动，已保留标记，请换个位置", true);
-          setSource();
-          report("源块已变化或无法核实，请重新标记", true);
+          invalidSource();
         });
       } catch {
         if (submitted) uncertain();
@@ -181,14 +210,22 @@ export function actions(host: Controls) {
     };
     if (!previous) return [{ label: "标记为移动源", click: () => void perform("capture") }];
     const items: Action[] = [];
-    if (!multiple) {
+    const sameDocument = original.root === previous.mark.root && original.notebook === previous.mark.notebook;
+    const markedIds = new Set(previous.mark.ids);
+    const selected = sameDocument && original.ids.every(id => markedIds.has(id));
+    if (!multiple && !selected) {
       items.push(
         { label: "移动到此块前（" + n + "）", click: () => void perform("before") },
         { label: (folded ? "移动到折叠章节后" : "移动到此块后") + "（" + n + "）", click: () => void perform("after") },
       );
     }
+    if (selected) {
+      items.push({ label: "从移动源移除", click: () => void perform("remove") });
+    } else if (sameDocument && !previous.mark.item && ctx.blocks[0]!.dataset.type !== "NodeListItem") {
+      items.push({ label: "追加到移动源", click: () => void perform("add") });
+    }
     items.push({
-      label: multiple ? "取消标记（" + n + "）" : "取消标记",
+      label: multiple || selected ? "取消标记（" + n + "）" : "取消标记",
       click() {
         if (used || busy || !same()) return stale();
         setSource();

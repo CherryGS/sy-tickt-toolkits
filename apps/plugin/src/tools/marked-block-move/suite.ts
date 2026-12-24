@@ -1,4 +1,4 @@
-import { capture, place, type Context, type Post } from "./engine";
+import { capture, place, revise, type Context, type Mark, type Post } from "./engine";
 import { children, saved, validID, type Block, type Note } from "./suite-evidence";
 
 const limit = 10_000;
@@ -41,6 +41,23 @@ function context(protyle: any, selection: Block[]): Context {
   return { protyle, blocks };
 }
 
+const selected = "protyle-wysiwyg--select";
+
+async function revision(mark: Mark, ctx: Context, kind: "add" | "remove", post: Post) {
+  const editor: HTMLElement = ctx.protyle.wysiwyg.element;
+  const candidates = ctx.blocks.length > 1 ? ctx.blocks : [];
+  candidates.forEach(node => node.classList.add(selected));
+  try {
+    const result = await revise(mark, ctx, kind, post);
+    const restored = Array.from(editor.querySelectorAll("." + selected));
+    requireEvidence(restored.length === candidates.length && restored.every((node, i) => node === candidates[i]),
+      "Revision changed the native selection");
+    return result;
+  } finally {
+    candidates.forEach(node => node.classList.remove(selected));
+  }
+}
+
 async function undo(editor: any, notes: Note[]) {
   const operation = bounded("Native undo timed out", editor.undo.undo(editor));
   if (notes.length === 1) return operation;
@@ -64,6 +81,7 @@ type Trial = {
   before: Note[];
   after: Block[][];
   selection: Block[];
+  revisions?: { kind: "add" | "remove", candidates: Block[], expected: Block[] }[];
   anchor: Block;
   side: "before" | "after";
   reference: Block;
@@ -74,7 +92,7 @@ type Trial = {
   edit?: Block;
 };
 
-export type TrialName = "Single" | "Open" | "Closed" | "Edited" | "Folded" | "Nested";
+export type TrialName = "Single" | "Open" | "Closed" | "Edited" | "Incremental" | "Folded" | "Nested";
 
 // Only the isolated desktop entry calls this after validating the private workspace.
 export async function runSuite(sy: any, app: any, request: Post, progress?: (name: TrialName) => void): Promise<void> {
@@ -133,12 +151,17 @@ export async function runSuite(sy: any, app: any, request: Post, progress?: (nam
     const ctx = context(editor, t.selection);
     if (t.folded) requireEvidence(ctx.blocks[0]!.getAttribute("fold") === "1" && !element(editor, t.reference)?.offsetWidth,
       label + "section not hidden");
-    const selected = "protyle-wysiwyg--select";
     if (ctx.blocks.length > 1) ctx.blocks.forEach(node => node.classList.add(selected));
-    const mark = await capture(ctx, post);
+    let mark = await capture(ctx, post);
     ctx.blocks.forEach(node => node.classList.remove(selected));
     requireEvidence(mark.folded === !!t.folded && mark.nested === !!t.nested &&
       mark.ids.length === t.selection.length && t.selection.every((b, i) => mark.ids[i] === b.id), label + "capture");
+    for (const { kind, candidates, expected } of t.revisions ?? []) {
+      const result = await revision(mark, context(editor, candidates), kind, post);
+      requireEvidence(typeof result !== "string" && result.ids.length === expected.length &&
+        expected.every((b, i) => result.ids[i] === b.id), label + kind + " selection");
+      mark = result;
+    }
 
     async function attempt(target: any, block: Block, expected: "target" | "source" | "moved") {
       let submitted = 0;
@@ -163,6 +186,9 @@ export async function runSuite(sy: any, app: any, request: Post, progress?: (nam
       await post("/api/block/updateBlock", { id: t.edit.id, dataType: "markdown", data: "Changed" });
       await verify("edit missing", after);
       await attempt(target, t.anchor, "source");
+      const reopened = await open(source, source.blocks);
+      const candidate = context(reopened, [source.blocks[0]!]);
+      requireEvidence(await revision(mark, candidate, "add", post) === "source", label + "stale revision");
       await verify("stale source moved", after);
       return;
     }
@@ -203,6 +229,21 @@ export async function runSuite(sy: any, app: any, request: Post, progress?: (nam
       }),
     });
   }
+
+  progress?.("Incremental");
+  const incremental = await create("Incremental", ["Start", "One", "Stay", "Three", "End"]);
+  const destination = await create("Incremental destination", ["Start", "Anchor", "Last"]);
+  const a = incremental.blocks;
+  const b = destination.blocks;
+  await trial({
+    before: [incremental, destination], selection: [a[3]!], reference: a[1]!, anchor: b[1]!, side: "before",
+    revisions: [
+      { kind: "add", candidates: [a[1]!], expected: [a[1]!, a[3]!] },
+      { kind: "add", candidates: [a[2]!, a[3]!], expected: [a[1]!, a[2]!, a[3]!] },
+      { kind: "remove", candidates: [a[2]!], expected: [a[1]!, a[3]!] },
+    ],
+    after: [[a[0]!, a[2]!, a[4]!], [b[0]!, a[1]!, a[3]!, b[1]!, b[2]!]],
+  });
 
   progress?.("Folded");
   const section = await create("Folded", ["Intro", "## Section", "Hidden", "## Middle", "Anchor", "## End", "Tail"]);

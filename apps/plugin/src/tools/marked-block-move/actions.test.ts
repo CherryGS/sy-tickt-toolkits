@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { actions, type MoveOptions } from "./actions";
-import { capture, place, type Mark } from "./engine";
+import { capture, place, revise, type Mark } from "./engine";
 import type { Receipt, Store } from "./eligibility";
 
-vi.mock("./engine", () => ({ capture: vi.fn(), place: vi.fn() }));
+vi.mock("./engine", () => ({ capture: vi.fn(), place: vi.fn(), revise: vi.fn() }));
 afterEach(() => {
   document.body.replaceChildren();
   vi.resetAllMocks();
@@ -43,15 +43,16 @@ function setup() {
     active = on ? new AbortController() : undefined;
     if (!on) tool.clear();
   }
-  const menu = (count = 1) => tool.menu({ protyle, blocks: blocks.slice(0, count) });
+  const menu = (count = 1, offset = 0) => tool.menu({ protyle, blocks: blocks.slice(offset, offset + count) });
   vi.mocked(capture).mockImplementation(async ctx => ({
-    ids: ctx.blocks.map(b => b.dataset.nodeId!), folded: true, nested: false, root: ctx.protyle.block.rootID,
+    ids: ctx.blocks.map(b => b.dataset.nodeId!), folded: true, nested: false, item: false, notebook: ctx.protyle.notebookId, root: ctx.protyle.block.rootID,
   } as Mark));
-  async function click(index = 0, count = 1) {
-    menu(count)[index]!.click!();
+  async function click(index = 0, count = 1, offset = 0) {
+    menu(count, offset)[index]!.click!();
     await vi.waitFor(() => expect(tool.busy()).toBeUndefined());
   }
-  return { tool, menu, click, store, notify, settings, check, blocks, showSource, enable, current, options, confirm, protyle };
+  const target = (index = 0) => click(index, 1, 2);
+  return { tool, menu, click, target, store, notify, settings, check, blocks, showSource, enable, current, options, confirm, protyle };
 }
 
 it("confirms only requested placements and keeps a canceled mark, retiring the old menu", async () => {
@@ -59,7 +60,7 @@ it("confirms only requested placements and keeps a canceled mark, retiring the o
   f.options.confirm = "cross";
   await f.click(0, 2);
   vi.mocked(place).mockResolvedValue("target");
-  await f.click();
+  await f.target();
   expect(f.confirm).not.toHaveBeenCalled();
   f.protyle.block.rootID = "20261224000000-0000009";
   f.confirm.mockResolvedValueOnce(false);
@@ -81,7 +82,7 @@ it.each(["target", "pass", "activation"] as const)("rejects changed %s after con
   f.options.confirm = "always";
   await f.click();
   f.confirm.mockImplementationOnce(async () => {
-    if (change === "target") f.blocks[0]!.remove();
+    if (change === "target") f.blocks[2]!.remove();
     if (change === "pass") f.store.write({ key: "current", attempt: "other", status: "pending" });
     if (change === "activation") {
       f.enable(false);
@@ -89,7 +90,7 @@ it.each(["target", "pass", "activation"] as const)("rejects changed %s after con
     }
     return true;
   });
-  await f.click();
+  await f.target();
   expect(f.confirm).toHaveBeenCalledOnce();
   expect(place).not.toHaveBeenCalled();
   expect(f.showSource.mock.calls.at(-1)?.[0]).toHaveLength(change === "target" ? 1 : 0);
@@ -111,7 +112,7 @@ it.each([
     f.enable(false);
     return outcome;
   });
-  await f.click();
+  await f.target();
   expect(f.notify.mock.calls[0]?.[0] ?? "").toContain(expected);
   expect(f.notify).toHaveBeenCalledTimes(expected ? 1 : 0);
 });
@@ -136,14 +137,14 @@ it("distinguishes selected count from accompanying blocks and prevents stale or 
   expect(f.showSource).toHaveBeenLastCalledWith(f.blocks.map(b => b.dataset.nodeId));
   expect(f.notify.mock.calls.at(-1)?.[0]).toContain("3 个选中块，折叠内容");
   const old = f.menu();
-  expect(old.map(x => x.label)).toEqual(["移动到此块前（3）", "移动到此块后（3）", "取消标记", "改为标记此块"]);
-  expect(f.menu(2).map(x => x.label)).toEqual(["取消标记（3）", "改为标记所选块"]);
-  await f.click(3);
+  expect(old.map(x => x.label)).toEqual(["从移动源移除", "取消标记（3）", "改为标记此块"]);
+  expect(f.menu(2).map(x => x.label)).toEqual(["从移动源移除", "取消标记（3）", "改为标记所选块"]);
+  await f.click(2);
   expect(f.showSource).toHaveBeenLastCalledWith([f.blocks[0]!.dataset.nodeId]);
   old[0]?.click?.();
   expect(place).not.toHaveBeenCalled();
-  expect(f.menu()[0]?.label).toBe("移动到此块前（1）");
-  await f.click(2);
+  expect(f.menu(1, 2)[0]?.label).toBe("移动到此块前（1）");
+  await f.click(1);
   expect(f.showSource).toHaveBeenLastCalledWith([]);
   expect(f.menu()[0]?.label).toBe("标记为移动源");
 });
@@ -152,12 +153,12 @@ it("keeps marks only through target refusal or rejected replacement", async () =
   const f = setup();
   await f.click();
   vi.mocked(capture).mockRejectedValueOnce(Error());
-  await f.click(3);
+  await f.target(4);
   vi.mocked(place).mockResolvedValueOnce("target").mockResolvedValueOnce("source");
-  await f.click();
+  await f.target();
   expect(f.notify.mock.calls.at(-1)?.[0]).toContain("保留标记");
   expect(f.showSource).toHaveBeenCalledTimes(1);
-  await f.click();
+  await f.target();
   expect(f.showSource).toHaveBeenLastCalledWith([]);
   expect(f.notify.mock.calls.at(-1)?.[0]).toContain("重新标记");
   expect(f.menu()).toHaveLength(1);
@@ -172,7 +173,7 @@ it("consumes uncertain submissions once and blocks a late action after another w
     expect(submit()).toBe(false);
     throw Error();
   });
-  await f.click(1);
+  await f.target(1);
   expect(f.notify.mock.calls.at(-1)?.[0]).toContain("检查原位置和目标位置");
   expect(f.menu()[0]?.label).toBe("标记为移动源");
   await f.click();
@@ -227,7 +228,62 @@ it.each([
     if (result === "uncertain") throw Error();
     return result;
   });
-  await f.click();
+  await f.target();
   if (live) expect(f.notify.mock.calls[0]?.[0]).toContain(text);
   else expect(f.notify).not.toHaveBeenCalled();
+});
+
+it("offers one contextual edit, refreshes counts, and discards an old menu", async () => {
+  const f = setup();
+  f.options.confirm = "always";
+  await f.click();
+  const old = f.menu(1, 2);
+  expect(old.map(x => x.label)).toEqual(["移动到此块前（1）", "移动到此块后（1）", "追加到移动源", "取消标记", "改为标记此块"]);
+  expect(f.menu(2).map(x => x.label)).toEqual(["追加到移动源", "取消标记（1）", "改为标记所选块"]);
+  const ids = f.blocks.slice(0, 2).map(node => node.dataset.nodeId!);
+  vi.mocked(revise).mockImplementationOnce(async mark => ({ ...mark, ids }));
+  await f.click(0, 2);
+  expect(f.showSource).toHaveBeenLastCalledWith(ids);
+  expect(f.menu(1, 2)[0]?.label).toBe("移动到此块前（2）");
+  expect(f.notify.mock.calls.at(-1)?.[0]).toContain("2 个选中块，折叠内容");
+  old[0]!.click!();
+  expect(place).not.toHaveBeenCalled();
+  expect(f.menu(2)[0]!.label).toBe("从移动源移除");
+  vi.mocked(revise).mockResolvedValueOnce("empty");
+  await f.click(0, 2);
+  expect(f.showSource).toHaveBeenLastCalledWith([]);
+  expect(f.confirm).not.toHaveBeenCalled();
+});
+
+it("retains a valid mark on refusal, clears a stale one and ignores late revisions", async () => {
+  const f = setup();
+  await f.click();
+  for (const reason of ["invalid", "incomplete"] as const) {
+    vi.mocked(revise).mockResolvedValueOnce(reason);
+    await f.target(2);
+    expect(f.notify.mock.calls.at(-1)?.[0]).toContain("已保留原标记");
+    expect(f.showSource).toHaveBeenCalledTimes(1);
+  }
+  vi.mocked(revise).mockResolvedValueOnce("source");
+  await f.target(2);
+  expect(f.showSource).toHaveBeenLastCalledWith([]);
+  expect(f.notify.mock.calls.at(-1)?.[0]).toContain("重新标记");
+  await f.click();
+  vi.mocked(revise).mockImplementationOnce(async mark => { f.enable(false); f.enable(true); return mark; });
+  await f.target(2);
+  expect(f.showSource).toHaveBeenLastCalledWith([]);
+  expect(f.menu()[0]?.label).toBe("标记为移动源");
+});
+
+it("does not append from another source document or add to a list item", async () => {
+  const f = setup();
+  await f.click();
+  f.protyle.block.rootID = "20261224000000-0000009";
+  expect(f.menu(2).map(x => x.label)).toEqual(["取消标记（1）", "改为标记所选块"]);
+  vi.mocked(capture).mockResolvedValueOnce({
+    root: f.protyle.block.rootID, notebook: f.protyle.notebookId, ids: [f.blocks[0]!.dataset.nodeId], item: true,
+  } as Mark);
+  await f.click(3);
+  expect(f.menu()[0]?.label).toBe("从移动源移除");
+  expect(f.menu(1, 2).map(x => x.label)).not.toContain("追加到移动源");
 });
