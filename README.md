@@ -46,6 +46,28 @@ Copy-Item -LiteralPath LICENSE -Destination apps/plugin/dist/LICENSE
 The archive should contain `plugin.json`, `index.js` and `move-check.js`
 at its root. Use a separate SiYuan workspace for testing.
 
+## Publish a release
+
+A normal `git push` to `main` does not build a release. To publish, start
+from a clean, up-to-date `main` and run `pnpm release`. Choose a patch,
+minor, major or custom stable version. Confirm the push or press Enter to
+cancel. Passing a version directly skips the prompt, for example
+`pnpm release patch` or `pnpm release 1.2.3`.
+
+The command updates `apps/plugin/package.json` and
+`apps/plugin/public/plugin.json`, commits both and pushes `main` and
+`vX.Y.Z` together to `origin`. This includes earlier unpushed commits.
+If the push fails, check the remote before retrying the printed push command.
+The local release commit and tag are retained.
+
+The [release workflow](.github/workflows/release.yml) runs on matching
+tag pushes, including manually pushed tags. It checks the tag against both
+manifests, runs `pnpm check`, packages the build with its licenses and
+validates it with the SiYuan marketplace rules. Once those checks pass,
+GitHub publishes a release with generated notes and `package.zip`.
+For a transient failure, retry the run in Actions. For a code fix, commit
+the fix and release a higher version.
+
 ## License
 
 [MIT](LICENSE) © TickT. The release includes separate notices for the

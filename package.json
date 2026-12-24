@@ -3,6 +3,7 @@
   "private": true,
   "packageManager": "pnpm@11.21.0",
   "scripts": {
-    "check": "pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test --passWithNoTests && pnpm -r run build"
+    "release": "node scripts/release.mjs",
+    "check": "node --test scripts/release.test.mjs && pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test --passWithNoTests && pnpm -r run build"
   }
 }
