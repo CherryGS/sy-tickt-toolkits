@@ -108,13 +108,17 @@ Expand reveals the immediate children of each visible folded tag. Collapse
 closes the deepest open branches under each tag. If a deeper branch is
 still open, its siblings stay visible for this step.
 
-In any sort order except manual, the panel also groups
-standalone labels such as `C - Books`, `C123 - Fiction` and
-`C123.01 - Mystery`. Start with one uppercase English letter, add up to
-three digits, then add levels with a dot and one or more digits. Use one
-space on each side of the hyphen. Leading zeroes matter. A missing or
-duplicated code is skipped when looking for a parent. Slash paths stay
-in their usual branches.
+In automatic sort modes, the panel groups standalone tags written as
+`Code - Title` with one space on each side of the hyphen. Start with
+`A`–`Y`. Each additional digit or uppercase English letter adds a level,
+including zero. Group the characters after the first letter in threes,
+separating groups with a period. For example, `C123.12 - Mystery` belongs
+under `C123.1 - Fiction`. The panel leaves `C123.1.2 - Mystery` ungrouped.
+
+Use unique formal codes across the workspace. Titles can repeat. The panel
+skips missing or duplicated parent codes and sorts formal siblings in ASCII
+order, so `C9` precedes `CA`. Temporary tags beginning with `Z` can share
+codes. They and native slash paths keep their original structure.
 
 Use a row arrow to toggle a single branch and the name to search for that
 tag. While filtering, the buttons and arrows affect only the matching paths.

@@ -6,48 +6,52 @@ export interface Tag {
   children: Tag[] | null;
 }
 
-function ancestor(code: string) {
-  const dot = code.lastIndexOf(".");
-  return code.slice(0, dot < 0 ? -1 : dot);
+const formalLabel = /^([A-Y](?:(?:[0-9A-Z]{3}\.)*[0-9A-Z]{1,3})?) - \S.*$/;
+
+interface CodedTag {
+  code: string;
+  label: string;
+  item: Tag & { children: Tag[] };
 }
 
 export function classify(data: Tag[], decode: (label: string) => string) {
-  const unique = new Map<string, Tag | null>();
-  const entries = data.map(item => {
+  const coded: CodedTag[] = [];
+  const rows = data.map(item => {
+    if (item.children?.length) return { item };
     const label = decode(item.label);
-    const code = !item.children?.length && !label.includes("/")
-      ? /^([A-Z](?:[0-9]{0,2}|[0-9]{3}(?:\.[0-9]+)*)) - \S/.exec(label)?.[1]
-      : undefined;
+    const code = !label.includes("/") && formalLabel.exec(label)?.[1];
     if (!code) return { item };
-    const copy = { ...item, children: [] };
-    unique.set(code, unique.has(code) ? null : copy);
-    return { item: copy, code };
+    const entry: CodedTag = { code: code.replaceAll(".", ""), label, item: { ...item, children: [] } };
+    coded.push(entry);
+    return entry;
   });
 
-  const roots: Tag[] = [];
-  const queue: Tag[] = [];
-  for (const { item, code } of entries) {
-    let parent: Tag | null | undefined;
-    for (let key = code && ancestor(code); key && !parent; key = ancestor(key)) {
-      parent = unique.get(key);
-    }
-    if (parent?.children) {
-      parent.children.push(item);
+  // ASCII order puts every subtree immediately after its prefix. Only
+  // unambiguous codes can become ancestors, even when levels are missing.
+  coded.sort((a, b) => a.code < b.code ? -1 : a.code > b.code ? 1 : 0);
+  const path: CodedTag[] = [];
+  const parents = new Set<string>();
+  const codedRoots: Tag[] = [];
+  for (const [i, entry] of coded.entries()) {
+    const { code, item } = entry;
+    while (path.length && !code.startsWith(path.at(-1)!.code)) path.pop();
+    const parent = path.at(-1);
+    if (parent) {
+      parent.item.children.push(item);
+      parents.add(parent.label);
     } else {
-      roots.push(item);
-      if (code) queue.push(item);
+      codedRoots.push(item);
     }
+    item.depth = path.length;
+    if (coded[i - 1]?.code !== code && coded[i + 1]?.code !== code) path.push(entry);
   }
 
-  // A child can precede every ancestor in the chosen host sort.
-  const parents = new Set<string>();
-  for (const parent of queue) {
-    if (!parent.children?.length) continue;
-    parents.add(decode(parent.label));
-    for (const child of parent.children) {
-      child.depth = parent.depth + 1;
-      queue.push(child);
-    }
+  // Refill only the formal root positions so native branches stay in place.
+  const roots: Tag[] = [];
+  let next = 0;
+  for (const row of rows) {
+    if (!("code" in row)) roots.push(row.item);
+    else if (row.item.depth === 0) roots.push(codedRoots[next++]!);
   }
   return { roots, parents };
 }

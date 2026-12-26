@@ -102,6 +102,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("steps and filters v2 paths but restores the original manual order", () => {
+  const labels = ["C123.A - Other", "C123.12 - Match", "C123.1.2 - Legacy", "C123.1 - Parent",
+    "C123 - Root", "Z - Temp", "Z1 - Draft"];
+  panel.data = labels.map(label => tag(label));
+  panel.rebuild();
+  expect(panel.visible).toEqual(["C123.1.2 - Legacy", "C123 - Root", "C123.1 - Parent",
+    "C123.12 - Match", "C123.A - Other", "Z - Temp", "Z1 - Draft"]);
+  panel.collapseAll();
+  expect(panel.visible).not.toContain("C123.12 - Match");
+  expect(panel.visible).toContain("C123.A - Other");
+  panel.search("Match");
+  expect(panel.visible).toEqual(["C123 - Root", "C123.1 - Parent", "C123.12 - Match"]);
+  panel.search("");
+  expect(panel.visible).not.toContain("C123.12 - Match");
+  panel.sort = sort.sort = 6;
+  panel.rebuild();
+  expect(panel.visible).toEqual(labels);
+});
+
 it("pins only the top edge during grouping, order changes and native restoration", () => {
   expect(panel.scroll).toBe(0);
   panel.options.element.scrollTop = 100;

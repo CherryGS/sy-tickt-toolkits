@@ -40,7 +40,7 @@ export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
   tags: {
     code: {
       title: t("按编码构建层级", "Group tags by code"),
-      note: t("自动排序时，按编码将标签放入上级分支。", "When sorting automatically, nest tags under their parent codes."),
+      note: t("自动排序时，按编码分组，同级编码按 ASCII 字典序排列。", "In automatic sort modes, group tags by code and sort sibling codes in ASCII order."),
     },
     step: {
       title: t("逐层展开和折叠", "Expand and collapse one level at a time"),

@@ -8,7 +8,10 @@ The [workspace switch](../../integration/tool-switches.ts) waits for layout
 readiness before connecting the desktop or mobile tag
 dock through [the adapter](../../integration/coded-tag-display.ts) and
 [public entry](index.ts). [Classification](classify.ts) projects the complete
-ordered tag array before filtering. [Panel folds](folds.ts) separates coded
+ordered tag array before filtering. It validates v2 labels before stripping
+periods from codes, sorts formal tags by ASCII code and tracks unique
+prefixes to assign the nearest parent. Native rows keep their positions
+among the remaining roots. [Panel folds](folds.ts) separates coded
 folds from native folds across updates and steps each branch one level
 per toolbar click, including in manual mode and in panels with only native
 tags. Fold state is local to this panel. There are no tag or order writes
