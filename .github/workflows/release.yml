@@ -1,9 +1,7 @@
-name: Release plugin
+name: Validate plugin for the SiYuan marketplace
 
 on:
-  push:
-    tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,20 +17,15 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
-      - name: Check both manifests against the release tag
-        run: node scripts/release.mjs --verify-tag "$GITHUB_REF_NAME"
-      - name: Test and build
+      - name: Test, build and package
         run: |
           npm install --global --prefix "$RUNNER_TEMP/tools" "$(node -p 'require("./package.json").packageManager')"
           export PATH="$RUNNER_TEMP/tools/bin:$PATH"
           pnpm install --frozen-lockfile
           pnpm check
-      - name: Package the plugin
-        run: |
-          cp LICENSE apps/plugin/dist/
-          (cd apps/plugin/dist && zip -qr "$GITHUB_WORKSPACE/package.zip" .)
+          pnpm package:artifacts
+          cp apps/plugin/dist/package.zip .
           unzip -q package.zip -d "$RUNNER_TEMP/unpacked"
-          diff -qr apps/plugin/dist "$RUNNER_TEMP/unpacked"
           sha256sum package.zip
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,20 +45,3 @@ jobs:
           path: package.zip
           if-no-files-found: error
           retention-days: 7
-
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: plugin
-      - name: Create the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" package.zip \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --title "TickT Toolkits $GITHUB_REF_NAME" --latest

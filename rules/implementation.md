@@ -5,8 +5,8 @@
 - From the repository root, install locked dependencies with `pnpm install --frozen-lockfile`.
 - Run `pnpm check` for lint, type checking, tests, and the build. This command
   accepts an empty test suite.
-- Run `pnpm --dir apps/plugin build` for just the plugin. See the root and
-  member `package.json` scripts for all commands and options.
+- Run `pnpm build:artifacts` for just the plugin or `pnpm package` for a ZIP.
+  Root `pnpm build` also installs into `E:/Data/Siyuan`.
 
 ## General rules
 
@@ -21,5 +21,5 @@
 ## SiYuan
 
 - Use the host's `siyuan` module at runtime. Keep it external to the frontend bundle.
-- Keep ordinary builds local to the repository. Installing into a SiYuan workspace
-  is a separate operation.
+- Keep compilation, checks, packaging and publishing separate from deployment.
+  Only the root build and explicit deployment commands install the plugin.

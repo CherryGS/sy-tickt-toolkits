@@ -3,7 +3,20 @@
   "private": true,
   "packageManager": "pnpm@11.21.0",
   "scripts": {
+    "build": "pnpm test:deploy && pnpm build:artifacts && pnpm deploy:release",
+    "build:artifacts": "pnpm --dir apps/plugin build",
+    "check:plugin": "node scripts/artifacts.mjs check",
+    "deploy:test": "node scripts/artifacts.mjs deploy",
+    "deploy:release": "node scripts/artifacts.mjs deploy E:/Data/Siyuan",
+    "package": "pnpm build:artifacts && pnpm package:artifacts",
+    "package:artifacts": "node scripts/artifacts.mjs package",
+    "test:deploy": "node --test scripts/deploy.test.mjs",
+    "test:package": "node --test scripts/package.test.mjs",
+    "test:publish": "node --test scripts/release.test.mjs",
     "release": "node scripts/release.mjs",
-    "check": "node --test scripts/release.test.mjs && pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test --passWithNoTests && pnpm -r run build"
+    "check": "node --test scripts/*.test.mjs && pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test --passWithNoTests && pnpm build:artifacts && pnpm check:plugin"
+  },
+  "devDependencies": {
+    "fflate": "0.8.3"
   }
 }

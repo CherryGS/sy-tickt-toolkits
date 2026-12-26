@@ -1,5 +1,6 @@
 # Keep directory patterns slashless so symlinks and junctions match too.
 /project-doc
+/temp
 /.agents
 /.claude
 /.codegraph
