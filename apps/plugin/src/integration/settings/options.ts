@@ -1,7 +1,7 @@
 import { t } from "../../locale";
 
 export const tools = {
-  avif: "automatic-avif", night: "night-image-dimming", tags: "coded-tag-display",
+  tags: "coded-tag-display",
   links: "link-hover-card", memo: "shorthand-settings", move: "marked-block-move", outline: "hover-outline",
 } as const;
 export type Tool = keyof typeof tools;
@@ -9,8 +9,6 @@ export type Page = Tool | "general";
 export const pages = Object.keys(tools) as Tool[];
 export const titles = {
   general: t("通用", "General"),
-  avif: t("图片转换", "Image conversion"),
-  night: t("夜间图片滤镜", "Night image filter"),
   tags: t("编码标签", "Coded tags"),
   links: t("链接预览", "Link previews"),
   memo: t("闪念速记", "Quick notes"),
@@ -19,8 +17,6 @@ export const titles = {
 };
 
 export const defaults = {
-  avif: { paste: true, manual: true, q: 50, save: 10, min: 0, notice: "detailed" as "detailed" | "compact" | "errors" },
-  night: { mode: "invert" as "invert" | "dim", level: 70, zoom: true },
   tags: { code: true, step: true },
   links: { bili: true, git: true, trigger: "hover" as "hover" | "ctrl" | "alt", delay: 350, leave: 220, cover: true, ttl: 10 },
   outline: { delay: 300, leave: 500, width: 320, depth: 6, remember: true, locate: true, closeOnJump: false },
@@ -41,56 +37,6 @@ export type Field = {
   items?: Record<string, string>;
 };
 export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
-  avif: {
-    paste: {
-      title: t("粘贴时自动转换", "Convert on paste"),
-      note: t("尝试压缩粘贴的 PNG、JPEG 和 WebP 图片。", "Try to compress pasted PNG, JPEG and WebP images."),
-    },
-    manual: {
-      title: t("在图片菜单显示「转换为 AVIF」", "Show “Convert to AVIF” in the image menu"),
-      note: t("手动转换会保留原图，替换符合条件的引用。", "Manual conversion keeps the original file and updates eligible references."),
-    },
-    q: {
-      title: t("压缩质量", "Compression quality"),
-      note: t("粘贴和手动转换共用。质量过低会丢失小字和细线等细节。", "Applies to both modes. Low quality can blur small text and fine lines."),
-      range: [1, 100, 1, ""],
-    },
-    save: {
-      title: t("自动转换的最低节省比例", "Minimum savings on paste"),
-      note: t("只影响粘贴。未达标或文件没有变小就保留原图。", "Keep the original if the file is no smaller or savings fall below this threshold."),
-      range: [0, 80, 5, "%"],
-    },
-    min: {
-      title: t("跳过小图片", "Skip small images"),
-      note: t("粘贴时跳过小于指定大小的图片。", "Skip images below this size on paste."),
-      items: {
-        0: t("不限制", "No limit"), 50: "50 KiB", 100: "100 KiB", 200: "200 KiB", 500: "500 KiB",
-      },
-    },
-    notice: {
-      title: t("转换结果通知", "Conversion notifications"),
-      note: t("详细通知包含数量、体积变化和原因。", "Detailed notifications include counts, size changes and reasons."),
-      items: {
-        detailed: t("详细", "Detailed"), compact: t("精简", "Brief"), errors: t("仅异常", "Issues only"),
-      },
-    },
-  },
-  night: {
-    mode: {
-      title: t("默认显示效果", "Default filter"),
-      note: t("仅影响暗色模式下的本地图片。", "Applies to local images in dark mode only."),
-      items: { invert: t("反色", "Invert"), dim: t("降低亮度", "Dim") },
-    },
-    level: {
-      title: t("图片亮度", "Brightness"),
-      note: t("对使用「降低亮度」的图片生效。", "Applies to dimmed images."),
-      range: [10, 100, 5, "%"],
-    },
-    zoom: {
-      title: t("放大时沿用滤镜", "Keep filter when zooming"),
-      note: t("查看大图时保留当前图片的显示效果。", "Use the same filter in the image viewer."),
-    },
-  },
   tags: {
     code: {
       title: t("按编码构建层级", "Group tags by code"),

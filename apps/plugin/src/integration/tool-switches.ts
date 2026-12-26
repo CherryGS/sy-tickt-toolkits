@@ -1,10 +1,8 @@
 import type * as SiYuan from "siyuan";
 import { t } from "../locale";
-import { connectAutomaticAvif } from "./automatic-avif";
 import { connectCodedTags } from "./coded-tag-display";
 import { connectLinkHoverCard } from "./link-hover-card";
 import { connectHoverOutline } from "./hover-outline";
-import { connectNightImages } from "./night-image-dimming";
 import { connectShorthandSettings } from "./shorthand-settings";
 import { connectBlockMove } from "./marked-block";
 import { defaults, edit, pages, resolveOptions, titles, tools, type Change, type Choices, type Tool } from "./settings/options";
@@ -23,7 +21,7 @@ async function read(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     for (const page of pages) initial[tools[page]] = true;
     return initial;
   }
-  // Older workspaces have six switches. Do not rewrite their file on load.
+  // Older workspaces predate the outline switch. Do not rewrite their file on load.
   if (data && typeof data === "object" && !Array.isArray(data) && !Object.hasOwn(data, tools.outline)) {
     return { ...data, [tools.outline]: true } as Choices;
   }
@@ -87,8 +85,6 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     }
   });
   const adapters = {
-    avif: connection(() => connectAutomaticAvif(plugin, sy, () => options.avif)),
-    night: connection(() => connectNightImages(plugin, sy, () => options.night)),
     tags: connection(() => connectCodedTags(sy.getModelByDockType, () => options.tags)),
     links: connection(() => connectLinkHoverCard(plugin, sy.fetchSyncPost, () => options.links)),
     outline: connection(() => connectHoverOutline(plugin, sy, () => options.outline)),

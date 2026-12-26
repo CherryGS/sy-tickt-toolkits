@@ -2,20 +2,16 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type * as SiYuan from "siyuan";
 import { connectTools } from "./tool-switches";
-import { connectAutomaticAvif } from "./automatic-avif";
 import { connectCodedTags } from "./coded-tag-display";
 import { connectLinkHoverCard } from "./link-hover-card";
-import { connectNightImages } from "./night-image-dimming";
 import { connectHoverOutline } from "./hover-outline";
 
 vi.mock("./hover-outline", () => ({ connectHoverOutline: vi.fn(() => vi.fn()) }));
-vi.mock("./automatic-avif", () => ({ connectAutomaticAvif: vi.fn(() => vi.fn()) }));
-vi.mock("./night-image-dimming", () => ({ connectNightImages: vi.fn(() => vi.fn()) }));
 vi.mock("./coded-tag-display", () => ({ connectCodedTags: vi.fn(() => vi.fn()) }));
 vi.mock("./link-hover-card", () => ({ connectLinkHoverCard: vi.fn(() => vi.fn()) }));
 
 const defaults = {
-  "automatic-avif": true, "night-image-dimming": true, "coded-tag-display": true,
+  "coded-tag-display": true,
   "link-hover-card": true, "shorthand-settings": true, "marked-block-move": true, "hover-outline": true,
 };
 const missing = { code: 404, msg: "missing", data: null };
@@ -89,17 +85,17 @@ afterEach(() => {
 
 it("waits for preferences and layout, then connects only changed adapters through off/on and teardown", async () => {
   const f = fixture();
-  expect(connectAutomaticAvif).not.toHaveBeenCalled();
+  expect(connectLinkHoverCard).not.toHaveBeenCalled();
   await f.tools.refresh();
   expect(connectCodedTags).not.toHaveBeenCalled();
   await f.tools.layoutReady();
   await f.tools.refresh();
   await f.open();
   const inputs = document.querySelectorAll<HTMLInputElement>("header .b3-switch");
-  expect(inputs).toHaveLength(7);
+  expect([...inputs].map(i => i.name)).toEqual(Object.keys(defaults));
   expect([...inputs].every(i => i.checked && i.labels?.length)).toBe(true);
   expect(f.saveData).not.toHaveBeenCalled();
-  const adapters = [connectAutomaticAvif, connectNightImages, connectCodedTags, connectLinkHoverCard, connectHoverOutline];
+  const adapters = [connectCodedTags, connectLinkHoverCard, connectHoverOutline];
   f.state.choices = Object.fromEntries(Object.keys(defaults).map(id => [id, false]));
   await f.tools.refresh();
   expect([...inputs].every(i => !i.checked && !i.disabled)).toBe(true);
@@ -121,23 +117,23 @@ it("retains the desktop draft while saving one fresh choice and serializing deli
   const path = document.querySelector<HTMLInputElement>("form input")!;
   path.value = "/draft";
   path.dispatchEvent(new Event("input", { bubbles: true }));
-  f.state.choices = { ...defaults, "automatic-avif": false };
+  f.state.choices = { ...defaults, "link-hover-card": false };
   const save = deferred<{ code: number }>();
   f.saveData.mockReturnValueOnce(save.promise);
   f.input("shorthand-settings").click();
-  f.input("night-image-dimming").click();
+  f.input("hover-outline").click();
   await tick();
   const delivery = f.tools.refresh();
   await tick();
   expect(f.saveData).toHaveBeenCalledOnce();
-  expect(f.saveData).toHaveBeenCalledWith("tool-switches.json", { ...defaults, "automatic-avif": false, "shorthand-settings": false });
+  expect(f.saveData).toHaveBeenCalledWith("tool-switches.json", { ...defaults, "link-hover-card": false, "shorthand-settings": false });
   expect(f.read).toHaveBeenCalledTimes(3);
-  expect(f.input("night-image-dimming").disabled).toBe(true);
-  f.state.choices = { ...defaults, "automatic-avif": false, "shorthand-settings": false };
+  expect(f.input("hover-outline").disabled).toBe(true);
+  f.state.choices = { ...defaults, "link-hover-card": false, "shorthand-settings": false };
   save.resolve({ code: 0 });
   await delivery;
   expect(path.closest(".config-item")?.classList.contains("fn__none")).toBe(true);
-  expect(f.input("automatic-avif").checked).toBe(false);
+  expect(f.input("link-hover-card").checked).toBe(false);
   f.input("shorthand-settings").click();
   await tick();
   expect(document.querySelector("form input")).toBe(path);
@@ -148,33 +144,33 @@ it("retains the desktop draft while saving one fresh choice and serializing deli
 
 it("keeps unreadable settings inactive until retry, preserves a known state and never writes on a failed read", async () => {
   const f = fixture();
-  f.state.choices = { ...defaults, "automatic-avif": "yes" };
+  f.state.choices = { ...defaults, "link-hover-card": "yes" };
   await f.tools.refresh();
   await f.tools.layoutReady();
   await f.open();
-  expect(connectNightImages).not.toHaveBeenCalled();
-  expect(f.input("automatic-avif").disabled).toBe(true);
+  expect(connectHoverOutline).not.toHaveBeenCalled();
+  expect(f.input("link-hover-card").disabled).toBe(true);
   expect(document.body.textContent).toContain("重新打开");
-  f.state.choices = { ...defaults, "automatic-avif": false };
+  f.state.choices = { ...defaults, "link-hover-card": false };
   await f.open();
-  expect(connectNightImages).toHaveBeenCalledOnce();
+  expect(connectHoverOutline).toHaveBeenCalledOnce();
   f.read.mockRejectedValueOnce(Error());
-  f.input("automatic-avif").click();
+  f.input("link-hover-card").click();
   await tick();
   expect(f.saveData).not.toHaveBeenCalled();
-  expect(connectAutomaticAvif).not.toHaveBeenCalled();
-  expect(f.input("automatic-avif").checked).toBe(false);
-  expect(f.input("automatic-avif").disabled).toBe(true);
+  expect(connectLinkHoverCard).not.toHaveBeenCalled();
+  expect(f.input("link-hover-card").checked).toBe(false);
+  expect(f.input("link-hover-card").disabled).toBe(true);
   await f.tools.refresh();
-  expect(f.input("automatic-avif").disabled).toBe(false);
+  expect(f.input("link-hover-card").disabled).toBe(false);
   f.saveData.mockResolvedValueOnce({ code: -1 });
-  f.input("automatic-avif").click();
+  f.input("link-hover-card").click();
   await tick();
   expect(document.body.textContent).toContain("未能确认保存");
-  expect(connectAutomaticAvif).not.toHaveBeenCalled();
-  f.input("automatic-avif").click();
+  expect(connectLinkHoverCard).not.toHaveBeenCalled();
+  f.input("link-hover-card").click();
   await tick();
-  expect(connectAutomaticAvif).toHaveBeenCalledOnce();
+  expect(connectLinkHoverCard).toHaveBeenCalledOnce();
 });
 
 it("ignores late reads and queued deliveries after teardown", async () => {
@@ -187,7 +183,7 @@ it("ignores late reads and queued deliveries after teardown", async () => {
   read.resolve(defaults);
   await pending;
   expect(f.read).toHaveBeenCalledOnce();
-  expect(connectAutomaticAvif).not.toHaveBeenCalled();
+  expect(connectLinkHoverCard).not.toHaveBeenCalled();
   expect(connectCodedTags).not.toHaveBeenCalled();
 });
 
@@ -226,74 +222,78 @@ it("uses English for settings, search and save feedback without translating stor
   const f = fixture(false, (await import("./tool-switches")).connectTools);
   await f.open();
   expect(document.querySelector(".tt-settings")!.innerHTML).not.toMatch(/\p{Script=Han}/u);
-  expect(f.input("night-image-dimming").getAttribute("aria-label")).toBe("Enable Night image filter");
+  expect(f.input("hover-outline").getAttribute("aria-label")).toBe("Enable Hover outline");
   expect(key("ttl").getAttribute("aria-valuetext")).toBe("10 min");
   const search = find<HTMLInputElement>('input[type="search"]');
-  search.value = "Exception";
+  search.value = "Repository";
   search.dispatchEvent(new Event("input"));
   search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
-  expect(find("nav [aria-current]").dataset.page).toBe("night");
-  find('[data-key=mode] [data-value=dim]').click();
+  expect(find("nav [aria-current]").dataset.page).toBe("links");
+  key("trigger").value = "ctrl";
+  key("trigger").dispatchEvent(new Event("change"));
   await tick();
-  expect(f.state.choices).toEqual({ ...defaults, options: { night: { mode: "dim" } } });
-  expect(find(".tt-after figcaption").textContent).toContain("Brightness 70%");
+  expect(f.state.choices).toEqual({ ...defaults, options: { links: { trigger: "ctrl" } } });
   expect(find("footer [role=status]").textContent).toBe("Saved on this device.");
   f.tools.close();
 });
 
-it("searches, previews without writing, and applies one fresh edit over synced options and unknown fields", async () => {
+it("searches, previews without writing, and preserves synced and retired fields on edit", async () => {
   const f = fixture();
-  f.state.choices = defaults;
+  const previous = {
+    ...defaults, "automatic-avif": false, "night-image-dimming": true,
+    options: { avif: { q: 85 }, night: { zoom: false } },
+  };
+  f.state.choices = previous;
   await f.open();
+  expect(document.querySelectorAll(".tt-grid button")).toHaveLength(5);
+  expect(find(".tt-pane h2 small").textContent).toContain("5 / 5");
   const search = find<HTMLInputElement>('input[type="search"]');
-  search.value = "反色";
+  search.value = "透明度";
   search.dispatchEvent(new Event("input"));
   search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
-  expect(find("nav [aria-current]").dataset.page).toBe("night");
-  expect(find(".tt-after svg").style.filter).toBe("invert(1)");
-  find('[data-key=sample] [data-value=dim]').click();
-  expect(find(".tt-after svg").style.filter).toBe("brightness(70%)");
-  const level = key("level");
-  level.value = "65";
-  level.dispatchEvent(new Event("input"));
-  expect(find(".tt-after svg").style.filter).toBe("brightness(65%)");
+  expect(find("nav [aria-current]").dataset.page).toBe("move");
+  const alpha = key("alpha");
+  const preview = find(".tt-example div").style;
+  const original = preview.boxShadow;
+  alpha.value = "25";
+  alpha.dispatchEvent(new Event("input"));
+  expect(preview.boxShadow).not.toBe(original);
   expect(f.saveData).not.toHaveBeenCalled();
-  const other = { future: 2, ...defaults, "coded-tag-display": false };
-  const options = { avif: { q: 85 }, night: { future: "ok", zoom: false }, future: [3] };
+  const other = { future: 2, ...previous, "coded-tag-display": false };
+  const options = { ...previous.options, links: { ttl: 5 }, move: { future: "ok", toast: false }, future: [3] };
   f.state.choices = { ...other, options };
-  level.dispatchEvent(new Event("change"));
+  alpha.dispatchEvent(new Event("change"));
   await tick();
-  expect(f.state.choices).toEqual({ ...other, options: { ...options, night: { ...options.night, level: 65 } } });
-  expect(key("zoom").checked).toBe(false);
-  expect(key("q").value).toBe("85");
-  expect(find("nav [aria-current]").dataset.page).toBe("night");
+  expect(f.state.choices).toEqual({ ...other, options: { ...options, move: { ...options.move, alpha: 25 } } });
+  expect(key("toast").checked).toBe(false);
+  expect(key("ttl").value).toBe("5");
+  expect(find("nav [aria-current]").dataset.page).toBe("move");
   expect(find('nav [data-page=tags] small').textContent).toBe("已关闭");
-  expect(find(".tt-pane h2 small").textContent).toContain("6 / 7");
-  expect(connectNightImages).toHaveBeenCalledOnce();
-  expect(vi.mocked(connectNightImages).mock.calls[0]![2]!()).toEqual({ mode: "invert", level: 65, zoom: false });
-  expect(vi.mocked(connectAutomaticAvif).mock.calls[0]![2]!().q).toBe(85);
+  expect(find(".tt-pane h2 small").textContent).toContain("4 / 5");
+  expect(connectLinkHoverCard).toHaveBeenCalledOnce();
+  expect(vi.mocked(connectLinkHoverCard).mock.calls[0]![2]!().ttl).toBe(5);
   f.tools.close();
 });
 
 it("confirms a scoped reset, preserves activation and ignores stale confirmations", async () => {
   const f = fixture();
-  const options = { links: { git: false }, night: { mode: "dim", level: 10, extra: 4 } };
+  const options = { links: { git: false }, tags: { code: false, extra: 4 } };
   f.state.choices = { ...defaults, options };
   await f.open();
-  find('.tt-grid [data-page=night]').click();
+  find('.tt-grid [data-page=tags]').click();
   find(".tt-reset").click();
   expect(f.saveData).not.toHaveBeenCalled();
   go("links");
   f.confirm();
   expect(f.saveData).not.toHaveBeenCalled();
-  go("night");
+  go("tags");
   find(".tt-reset").click();
   f.confirm();
   await tick();
   expect(f.state.choices).toEqual({ ...defaults, options: {
-    links: options.links, night: { mode: "invert", level: 70, zoom: true, extra: 4 },
+    links: options.links, tags: { code: true, step: true, extra: 4 },
   } });
-  expect(key("level").value).toBe("70");
+  expect(key("code").checked).toBe(true);
   go("memo");
   const draft = find<HTMLInputElement>("form input");
   draft.value = "/draft";
@@ -305,7 +305,7 @@ it("confirms a scoped reset, preserves activation and ignores stale confirmation
   f.confirm();
   expect(draft.value).toBe("/notes");
   expect(f.saveData).toHaveBeenCalledOnce();
-  go("avif");
+  go("outline");
   find(".tt-reset").click();
   f.tools.close();
   f.confirm();
@@ -313,9 +313,9 @@ it("confirms a scoped reset, preserves activation and ignores stale confirmation
 });
 
 it("refreshes only changed tools, avoids duplicate delivery and restores controls on failed save", async () => {
-  const night = vi.fn();
+  const outline = vi.fn();
   const links = vi.fn();
-  vi.mocked(connectNightImages).mockReturnValueOnce(Object.assign(vi.fn(), { refresh: night }));
+  vi.mocked(connectHoverOutline).mockReturnValueOnce(Object.assign(vi.fn(), { refresh: outline }));
   vi.mocked(connectLinkHoverCard).mockReturnValueOnce(Object.assign(vi.fn(), { refresh: links }));
   const f = fixture();
   await f.open();
@@ -324,7 +324,7 @@ it("refreshes only changed tools, avoids duplicate delivery and restores control
   await f.tools.refresh();
   await f.tools.refresh();
   expect(links).toHaveBeenCalledOnce();
-  expect(night).not.toHaveBeenCalled();
+  expect(outline).not.toHaveBeenCalled();
   expect(key("git").checked).toBe(false);
   expect(key("ttl").value).toBe("0");
   expect(key("trigger").value).toBe("alt");
@@ -343,20 +343,20 @@ it("refreshes only changed tools, avoids duplicate delivery and restores control
 it("does not overwrite malformed options, even after a previous valid read", async () => {
   const f = fixture();
   await f.open();
-  go("night");
+  go("tags");
   for (const options of [null, [], { move: { color: "red" } }, { links: { trigger: "other" } },
-    { night: { zoom: 0 } }, { night: { level: 17 } }, { avif: { min: "50" } }, { avif: { save: 90 } }]) {
+    { tags: { code: 0 } }, { links: { delay: 117 } }, { outline: { depth: "3" } }, { move: { alpha: 90 } }]) {
     f.state.choices = { ...defaults, options };
     await f.tools.refresh();
-    expect(key("zoom").disabled).toBe(true);
-    expect(key("zoom").checked).toBe(true);
-    key("zoom").click();
+    expect(key("code").disabled).toBe(true);
+    expect(key("code").checked).toBe(true);
+    key("code").click();
   }
   expect(f.saveData).not.toHaveBeenCalled();
   f.tools.close();
 });
 
-it("reads six-switch files without writing, then saves only explicit outline changes and honors disable", async () => {
+it("reads pre-outline files without writing, then saves only explicit outline changes and honors disable", async () => {
   const f = fixture();
   const legacy: Partial<typeof defaults> = { ...defaults, "coded-tag-display": false };
   delete legacy["hover-outline"];

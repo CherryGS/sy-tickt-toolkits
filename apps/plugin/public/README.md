@@ -1,8 +1,8 @@
 # TickT Toolkits
 
-Seven tools for SiYuan 3.9.0 or later. Browse headings, move blocks across
-documents, set a destination for mobile quick notes, filter or compress
-images, group coded tags and preview links.
+Five tools for SiYuan 3.9.0 or later. Browse headings, move blocks across
+documents, set a destination for mobile quick notes, group coded tags and
+preview links.
 
 ## Getting started
 
@@ -11,10 +11,10 @@ use Simplified Chinese. Other languages use English.
 
 Open **TickT Toolkits** in the desktop plugin settings. Choose a tool in
 **General** or use the search field. Each tool has a switch beside its title.
-All seven start on. Switches and ordinary preferences save automatically.
+All five start on. Switches and ordinary preferences save automatically.
 Other devices running this version follow once SiYuan syncs plugin data.
-Resetting a page preserves its switch, individual image choices and local
-verification. In **Quick notes**, save the destination manually or revert the draft.
+Resetting a page preserves its switch and local verification.
+In **Quick notes**, save the destination manually or revert the draft.
 
 Turning a tool off keeps its saved preferences and previous changes.
 For example, disabling **Quick notes** stops phones from applying new destinations
@@ -98,63 +98,6 @@ SiYuan imports captures using the settings active at import time. It
 evaluates the path then, so a batch can land on the following day. A
 template error can produce separate documents. The daily note body
 template is not applied. Existing notes stay unchanged.
-
-## Night image filter
-
-In dark mode, local images in notes and the enlarged viewer appear inverted
-by default. In **Night image filter**, choose inversion or dimming, adjust brightness
-(70% initially), or turn filters off for the enlarged viewer. The sample
-image only changes the preview.
-
-In a note's image menu choose **Night image filter** under **Plugin**. Choose
-**Use default**, **Invert** or **Dim** for that asset address. Existing dimmed
-images stay dimmed. This version updates the existing record directly.
-Older versions interpret explicit inversion as dimming. Reopen other
-windows to pick up per-image changes.
-
-Light mode, printing and exports use the original appearance. The filter
-leaves notes and image files unchanged. If saving fails, reopen the image
-menu to check the saved choice, then reopen it to see the available action.
-
-## Image conversion
-
-Under **Image conversion**, paste and manual conversion have separate controls.
-Both use the selected quality (initially 50). Set a minimum saving and
-an optional small-file cutoff for paste only. Choose **Detailed**, **Brief** or
-**Issues only** for notifications. Partial results and errors are still reported.
-
-### Convert on paste
-
-For static PNG, JPEG and WebP files pasted into the editor, the plugin
-tries local AVIF compression. It passes the AVIF to SiYuan only when it
-reduces size by the required amount (10% by default) and preserves
-the displayed dimensions, orientation and transparency. Small text and fine lines may lose detail. Metadata may
-be removed. **Only the selected version is uploaded.** Keep a separate
-copy if you need the original clipboard image.
-
-Both paste and manual conversion use sRGB pixels. Common RGB ICC profiles
-such as Display P3 are supported. Colors outside sRGB can lose saturation.
-Unsupported profiles, animations and multi-picture files keep their originals.
-
-The whole batch has three seconds. The plugin keeps the originals when
-time runs out, the format is unsupported or the savings fall short. Pasting a path, dropping files and using the
-file picker bypass conversion. Existing notes and assets stay unchanged.
-The message reports which files the plugin selected. SiYuan handles the
-subsequent upload and insertion.
-
-### Convert an existing image
-
-For an existing local image in an editable ordinary notebook, open its image
-menu and choose **Convert to AVIF** under **Plugin**. **One click replaces references
-across notebooks**, including available databases, when the AVIF is smaller
-by any amount. Reading and converting the image can take up to 30 seconds.
-SiYuan then stores the AVIF and checks the references before replacing them.
-Encrypted notebooks and unavailable databases are skipped.
-
-The original remains stored. The message compares image file sizes and
-counts the reference locations reported by SiYuan. An interrupted operation
-can leave an unused AVIF or change only some references. Check the references
-before retrying. SiYuan's unused asset cleanup can remove unreferenced files.
 
 ## Coded tags
 

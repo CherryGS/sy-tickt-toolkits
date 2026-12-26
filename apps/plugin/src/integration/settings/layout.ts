@@ -1,13 +1,9 @@
 import { t } from "../../locale";
-import { icon, mountain } from "./art";
+import { icon } from "./art";
 import { fields, pages, titles, tools, type Field, type Page, type Tool } from "./options";
 
-const picture = mountain();
-export const samples = { auto: t("跟随默认", "Default"), ...fields.night.mode.items };
 export const keywords: Record<Page, string> = {
   general: t("工作区 同步 功能状态", "workspace sync tool status"),
-  avif: t("压缩 质量 粘贴 手动 右键 大小 通知 AVIF 节省", "compression quality paste manual right-click size notifications AVIF savings"),
-  night: t("暗色 降低亮度 原图 反色 放大 例外 默认", "dark brightness original invert zoom exception default"),
   tags: t("层级 聚合 展开 折叠", "hierarchy grouping expand collapse"),
   links: t("网站 B站 Bilibili GitHub 仓库 悬停 延迟 弹出 缓存 封面", "website Bilibili GitHub repository hover delay popup cache cover"),
   outline: t("章节 目录 滑条 导航条 右侧 标题 图钉 固定 悬停 outline", "section table of contents slider navigation right heading pin hover outline"),
@@ -17,12 +13,6 @@ export const keywords: Record<Page, string> = {
 
 // Only local static labels and artwork enter the template. Host data and
 // stored settings are assigned to DOM properties after construction.
-function segment(key: string, title: string, items: Record<string, string>) {
-  return `<div class="tt-segment" role="group" aria-label="${title}" data-key="${key}">
-    ${Object.entries(items).map(([v, label]) => `<button data-value="${v}">${label}</button>`).join("")}
-  </div>`;
-}
-
 function row(title: string, note: string, control: string) {
   return `<div class="tt-row"><div>${title}${note ? `<p>${note}</p>` : ""}</div><div class="tt-control">${control}</div></div>`;
 }
@@ -35,9 +25,8 @@ function field(page: Tool, key: string, spec: Field) {
     const [min, max, step, unit] = range;
     control = `<input type="range" ${attrs} min="${min}" max="${max}" step="${step}"><output data-unit="${unit}"></output>`;
   } else if (items) {
-    control = key === "mode" ? segment(key, title, items) :
-      `<select class="b3-select" ${attrs}>${Object.entries(items).map(([v, label]) =>
-        `<option value="${v}">${label}</option>`).join("")}</select>`;
+    control = `<select class="b3-select" ${attrs}>${Object.entries(items).map(([v, label]) =>
+      `<option value="${v}">${label}</option>`).join("")}</select>`;
   } else {
     control = `<input ${attrs} ${key === "color" ? 'type="color"' : 'type="checkbox" class="b3-switch" role="switch"'}>`;
   }
@@ -50,18 +39,8 @@ function field(page: Tool, key: string, spec: Field) {
   return (heading ? `<h2>${heading}</h2>` : "") + row(title, note ?? "", control) + example;
 }
 
-function preview(page: Tool) {
-  if (page === "tags") return `<h2>${t("层级预览", "Hierarchy preview")}</h2><div class="tt-note tt-tree"></div>`;
-  if (page !== "night") return "";
-  return `<h2>${t("效果预览", "Preview")}<small>${t("可右键右图切换单图效果", "Right-click the second image to change its filter.")}</small></h2>
-    <div class="tt-pair">
-      <figure>${picture}<figcaption>${t("原图", "Original")}</figcaption></figure>
-      <figure class="tt-after">${picture}<figcaption></figcaption></figure>
-    </div>` + row(t("这张图片的效果", "Filter for this image"), t("仅供预览，不会修改笔记中的图片。", "Preview only. Images in notes stay unchanged."),
-      segment("sample", t("单图效果", "Per-image filter"), samples));
-}
-
 function panel(page: Tool) {
+  const preview = page === "tags" ? `<h2>${t("层级预览", "Hierarchy preview")}</h2><div class="tt-note tt-tree"></div>` : "";
   const detail = page === "memo" || page === "move" ? '<div class="tt-detail config-item"></div>' : "";
   return `<section data-panel="${page}" hidden>
     <header><h1>${titles[page]}</h1><label><span></span>
@@ -71,7 +50,7 @@ function panel(page: Tool) {
       <div class="tt-off tt-note"></div>
       <div class="tt-fields">${detail}
         ${Object.entries<Field>(fields[page]).map(([key, spec]) => field(page, key, spec)).join("")}
-        ${preview(page)}
+        ${preview}
       </div>
     </div>
   </section>`;

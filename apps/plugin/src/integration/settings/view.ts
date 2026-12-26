@@ -2,16 +2,12 @@ import type * as SiYuan from "siyuan";
 import { t } from "../../locale";
 import type { Details } from "../tool-details";
 import { defaults, pages, titles, tools, type Change, type Choices, type Options, type Page, type Tool, type Value } from "./options";
-import { all, keywords, layout, samples } from "./layout";
+import { all, keywords, layout } from "./layout";
 import css from "./view.css?inline";
-
-function press(group: HTMLElement, value: string) {
-  for (const b of group.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.value === value));
-}
 
 function controlValue(control: HTMLInputElement | HTMLSelectElement): Value {
   if (control instanceof HTMLInputElement && control.type === "checkbox") return control.checked;
-  return ["range", "number"].includes(control.type) || ["min", "depth"].includes(control.dataset.key!) ? Number(control.value) : control.value;
+  return control.type === "range" || control.dataset.key === "depth" ? Number(control.value) : control.value;
 }
 
 function showValue(control: HTMLInputElement | HTMLSelectElement) {
@@ -39,7 +35,6 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
   let stored: Choices | undefined;
   let current = defaults;
   let locked = true;
-  let sample = "auto";
 
   for (const id of ["memo", "move"] as const) {
     const detail = details.get(id);
@@ -101,8 +96,7 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
       sy.showMessage(t("请等待闪念设置读取或保存完成后再还原草稿。", "Wait for Quick notes to finish loading or saving before reverting the draft."));
       return;
     }
-    const kept = id === "night" ? t("和单张图片的选择", " and per-image filters") :
-      id === "move" ? t("和兼容性验证记录", " and compatibility verification results") : "";
+    const kept = id === "move" ? t("和兼容性验证记录", " and compatibility verification results") : "";
     const note = draft ? t("将恢复为上次保存的笔记本和路径，未配置时清空。不会更改手机设置。",
       "Restore the last saved notebook and path, or clear both if never saved. Phone settings stay unchanged.") :
       t(`仅恢复「${titles[id]}」的偏好，保留功能开关${kept}。`,
@@ -115,37 +109,10 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
     });
   };
 
-  function previewNight(level = current.night.level) {
-    const follow = sample === "auto";
-    const invert = (follow ? current.night.mode : sample) === "invert";
-    get(".tt-after svg").style.filter = invert ? "invert(1)" : `brightness(${level}%)`;
-    get(".tt-after figcaption").textContent = (follow ? samples.auto : t("单图指定", "This image")) +
-      " · " + (invert ? t("反色", "Invert") : t(`亮度 ${level}%`, `Brightness ${level}%`));
-    press(get('[data-key="sample"]'), sample);
-  }
   function previewMove(move: Options["move"]) {
     const tint = Math.round(move.alpha * 255 / 100).toString(16).padStart(2, "0");
     get(".tt-example div").style.boxShadow = move.mark ?
       `-3px 0 ${move.color}, inset 0 0 0 100vmax ${move.color}${tint}` : "none";
-  }
-  function pick(value: string) {
-    sample = value;
-    previewNight();
-  }
-  get(".tt-after").oncontextmenu = event => {
-    event.preventDefault();
-    const menu = new sy.Menu();
-    for (const [value, label] of Object.entries(samples)) {
-      menu.addItem({ label, checked: sample === value, click: () => pick(value) });
-    }
-    menu.open({ x: event.clientX, y: event.clientY });
-  };
-  for (const button of root.querySelectorAll<HTMLButtonElement>(".tt-segment button")) {
-    const value = button.dataset.value!;
-    button.onclick = () => {
-      if (button.parentElement!.dataset.key === "sample") pick(value);
-      else if (current.night.mode !== value) save({ page: "night", key: "mode", value });
-    };
   }
   const controls = (id: Tool) => panel(id).querySelectorAll<HTMLInputElement | HTMLSelectElement>("input[data-key],select[data-key]");
   for (const id of pages) {
@@ -155,7 +122,6 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
       const key = control.dataset.key!;
       control.oninput = () => {
         showValue(control);
-        if (key === "level") previewNight(Number(control.value));
         if (id === "move") previewMove({ ...current.move, [key]: controlValue(control) });
       };
       control.onchange = () => save({ page: id, key, value: controlValue(control) });
@@ -195,9 +161,6 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
     }
     get(".tt-pane h2 small").textContent = data ?
       t(`已开启 ${count} / ${pages.length}`, `${count} / ${pages.length} enabled`) : t("未知", "Unknown");
-    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-key="mode"] button')) b.disabled = disabled || !data?.[tools.night];
-    press(get('[data-key="mode"]'), options.night.mode);
-    previewNight();
     previewMove(options.move);
     get(".tt-tree").textContent = options.tags.code ?
       t("C - 计算机\n　├─ C1 - 编程语言\n　│　└─ C11 - Python\n　└─ C2 - 操作系统",
