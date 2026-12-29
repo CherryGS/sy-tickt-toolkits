@@ -7,7 +7,7 @@ export const keywords: Record<Page, string> = {
   tags: t("层级 聚合 展开 折叠", "hierarchy grouping expand collapse"),
   links: t("网站 B站 Bilibili GitHub 仓库 悬停 延迟 弹出 缓存 封面", "website Bilibili GitHub repository hover delay popup cache cover"),
   outline: t("章节 目录 滑条 导航条 右侧 标题 图钉 固定 悬停 outline", "section table of contents slider navigation right heading pin hover outline"),
-  memo: t("日记 路径 笔记本 Daily Note 手机", "journal path notebook daily note mobile phone shorthand"),
+  keep: t("Ctrl+S 快捷键 窗口 标签页 预览 替换 已编辑", "Ctrl+S shortcut window preview replace edited"),
   move: t("标记 移动源 高亮 颜色 验证 兼容 透明度 确认 通知", "mark source highlight color verification compatibility opacity confirmation notifications"),
 };
 
@@ -41,14 +41,22 @@ function field(page: Tool, key: string, spec: Field) {
 
 function panel(page: Tool) {
   const preview = page === "tags" ? `<h2>${t("层级预览", "Hierarchy preview")}</h2><div class="tt-note tt-tree"></div>` : "";
-  const detail = page === "memo" || page === "move" ? '<div class="tt-detail config-item"></div>' : "";
+  const detail = page === "move" ? '<div class="tt-detail config-item"></div>' : "";
+  const shortcut = page === "keep" ? `<div class="tt-note">
+    <b>${t("保留当前文档页签", "Keep current document tab open")}</b>
+    <p class="tt-keep-hint">${t("思源的「在当前页签中打开」已关闭。请先在思源设置中启用它，才能按需保留页签。",
+      "“Open in the current tab” is off. Enable it in SiYuan settings to keep tabs on demand.")}</p>
+    <p>${t("浏览时按 Ctrl+S（macOS 为 ⌘S），再打开其他文档时就会保留这一页。操作不会修改文档或固定页签。",
+      "Press Ctrl+S (⌘S on macOS) to keep this tab when opening another document. This leaves the document unchanged and the tab unpinned.")}</p>
+    <p>${t("可在思源快捷键设置中更改按键。", "You can change the shortcut in SiYuan settings.")}</p>
+  </div>` : "";
   return `<section data-panel="${page}" hidden>
     <header><h1>${titles[page]}</h1><label><span></span>
       <input type="checkbox" class="b3-switch" role="switch" aria-label="${t("启用", "Enable ")}${titles[page]}" name="${tools[page]}">
     </label></header>
     <div class="tt-pane">
       <div class="tt-off tt-note"></div>
-      <div class="tt-fields">${detail}
+      <div class="tt-fields">${detail}${shortcut}
         ${Object.entries<Field>(fields[page]).map(([key, spec]) => field(page, key, spec)).join("")}
         ${preview}
       </div>
@@ -79,8 +87,8 @@ export function layout() {
           <p>${t("开关和偏好会自动保存，其他设备收到工作区同步后生效。关闭功能会保留偏好和已经应用的更改。",
             "Switches and preferences save automatically and take effect on other devices after sync. " +
             "Turning off a tool keeps its preferences and past changes.")}</p>
-          <p>${t("闪念速记的目标需要手动保存。块移动的兼容性验证只对本机有效。",
-            "Save the Quick notes destination manually. Block move verification applies only to this device.")}</p></div>
+          <p>${t("块移动的兼容性验证只对本机有效。",
+            "Block move verification applies only to this device.")}</p></div>
       </div>
     </section>
     ${pages.map(panel).join("")}

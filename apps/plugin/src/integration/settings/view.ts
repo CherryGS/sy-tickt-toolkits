@@ -36,15 +36,13 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
   let current = defaults;
   let locked = true;
 
-  for (const id of ["memo", "move"] as const) {
-    const detail = details.get(id);
-    const slot = panel(id).querySelector<HTMLElement>(".tt-detail")!;
-    const description = document.createElement("p");
-    description.textContent = detail?.description ?? t("块移动验证仅支持 Windows 桌面端。",
-      "Block move verification is available only on Windows desktop.");
-    slot.append(description);
-    if (detail) slot.append(detail.mount());
-  }
+  const detail = details.get("move");
+  const slot = panel("move").querySelector<HTMLElement>(".tt-detail")!;
+  const description = document.createElement("p");
+  description.textContent = detail?.description ?? t("块移动验证仅支持 Windows 桌面端。",
+    "Block move verification is available only on Windows desktop.");
+  slot.append(description);
+  if (detail) slot.append(detail.mount());
 
   function filter() {
     const term = search.value.trim().toLowerCase();
@@ -67,11 +65,10 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
   select.onchange = () => go(select.value as Page);
 
   function footer(status = "") {
-    reset.hidden = page === "general" || !stored?.[tools[page]];
+    reset.hidden = page === "general" || page === "keep" || !stored?.[tools[page]];
     reset.disabled = locked;
-    reset.querySelector("span")!.textContent = page === "memo" ? t("还原草稿", "Revert draft") : t("恢复此页默认设置", "Reset this page");
-    message.textContent = status || (page === "memo" ? t("路径需手动保存，保存后同步到手机。", "Save the path manually to sync it to your phone.") :
-      page === "move" ? t("偏好自动同步，验证结果仅本机有效。", "Preferences sync automatically. Verification is local.") :
+    reset.querySelector("span")!.textContent = t("恢复此页默认设置", "Reset this page");
+    message.textContent = status || (page === "move" ? t("偏好自动同步，验证结果仅本机有效。", "Preferences sync automatically. Verification is local.") :
       t("更改自动保存，随工作区同步。", "Changes save automatically and sync with the workspace."));
   }
   function go(next: Page) {
@@ -89,23 +86,14 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
   }
   reset.onclick = () => {
     const id = page;
-    if (id === "general" || locked || !stored?.[tools[id]]) return;
-    const draft = id === "memo";
-    const form = panel(id).querySelector("form");
-    if (draft && (!form || form.querySelector("select:disabled"))) {
-      sy.showMessage(t("请等待闪念设置读取或保存完成后再还原草稿。", "Wait for Quick notes to finish loading or saving before reverting the draft."));
-      return;
-    }
+    if (id === "general" || id === "keep" || locked || !stored?.[tools[id]]) return;
     const kept = id === "move" ? t("和兼容性验证记录", " and compatibility verification results") : "";
-    const note = draft ? t("将恢复为上次保存的笔记本和路径，未配置时清空。不会更改手机设置。",
-      "Restore the last saved notebook and path, or clear both if never saved. Phone settings stay unchanged.") :
-      t(`仅恢复「${titles[id]}」的偏好，保留功能开关${kept}。`,
-        `Reset only the preferences for ${titles[id]}. Keep the switch setting${kept}.`);
-    const title = draft ? t("还原闪念草稿？", "Revert the Quick notes draft?") : t("恢复此页默认设置？", "Reset this page to defaults?");
+    const note = t(`仅恢复「${titles[id]}」的偏好，保留功能开关${kept}。`,
+      `Reset only the preferences for ${titles[id]}. Keep the switch setting${kept}.`);
+    const title = t("恢复此页默认设置？", "Reset this page to defaults?");
     sy.confirm(title, note, () => {
       if (!root.isConnected || locked || page !== id || !stored?.[tools[id]]) return;
-      if (draft) form?.reset();
-      else save({ page: id, reset: true });
+      save({ page: id, reset: true });
     });
   };
 
@@ -132,6 +120,7 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
     stored = data;
     current = options;
     locked = disabled;
+    get(".tt-keep-hint").hidden = !!window.siyuan.config?.fileTree?.openFilesUseCurrentTab;
     let count = 0;
     for (const id of pages) {
       const enabled = !!data?.[tools[id]];
@@ -146,7 +135,9 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
       get(`.tt-grid [data-page="${id}"] span`).textContent = state + "  ›";
       const off = panel(id).querySelector<HTMLElement>(".tt-off")!;
       off.hidden = enabled;
-      off.textContent = !data ? status : t(`${titles[id]}已关闭，偏好已保留。打开右上角的开关可继续调整。`,
+      off.textContent = !data ? status : id === "keep" ?
+        t("快捷键已停用，已保留的页签不受影响。", "The shortcut is off. Tabs you kept stay open.") :
+        t(`${titles[id]}已关闭，偏好已保留。打开右上角的开关可继续调整。`,
         `You’ve turned off ${titles[id]}. Your preferences are saved. Use the switch at the top right to edit them.`) +
         (id === "move" ? t("关闭时会清除源标记并停止验证。", " Turning it off clears the source marker and stops verification.") : "");
       panel(id).querySelector<HTMLElement>(".tt-fields")!.hidden = !enabled;

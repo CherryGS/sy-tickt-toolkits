@@ -2,7 +2,7 @@ import { t } from "../../locale";
 
 export const tools = {
   tags: "coded-tag-display",
-  links: "link-hover-card", memo: "shorthand-settings", move: "marked-block-move", outline: "hover-outline",
+  links: "link-hover-card", keep: "keep-tab", move: "marked-block-move", outline: "hover-outline",
 } as const;
 export type Tool = keyof typeof tools;
 export type Page = Tool | "general";
@@ -11,7 +11,7 @@ export const titles = {
   general: t("通用", "General"),
   tags: t("编码标签", "Coded tags"),
   links: t("链接预览", "Link previews"),
-  memo: t("闪念速记", "Quick notes"),
+  keep: t("保留页签", "Keep tab open"),
   move: t("块移动", "Block move"),
   outline: t("悬浮大纲", "Hover outline"),
 };
@@ -20,7 +20,7 @@ export const defaults = {
   tags: { code: true, step: true },
   links: { bili: true, git: true, trigger: "hover" as "hover" | "ctrl" | "alt", delay: 350, leave: 220, cover: true, ttl: 10 },
   outline: { delay: 300, leave: 500, width: 320, depth: 6, remember: true, locate: true, closeOnJump: false },
-  memo: {},
+  keep: {},
   move: { mark: true, color: "#e69a26", alpha: 14, confirm: "none" as "none" | "cross" | "always", toast: true },
 };
 export type Options = typeof defaults;
@@ -63,7 +63,7 @@ export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
       range: [0, 60, 1, t(" 分钟", " min")],
     },
   },
-  memo: {},
+  keep: {},
   outline: {
     delay: {
       title: t("悬停多久后显示", "Hover delay"),

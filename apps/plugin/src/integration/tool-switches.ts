@@ -3,7 +3,7 @@ import { t } from "../locale";
 import { connectCodedTags } from "./coded-tag-display";
 import { connectLinkHoverCard } from "./link-hover-card";
 import { connectHoverOutline } from "./hover-outline";
-import { connectShorthandSettings } from "./shorthand-settings";
+import { connectKeepTab } from "./keep-tab";
 import { connectBlockMove } from "./marked-block";
 import { defaults, edit, pages, resolveOptions, titles, tools, type Change, type Choices, type Tool } from "./settings/options";
 import { settingsView } from "./settings/view";
@@ -21,11 +21,11 @@ async function read(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     for (const page of pages) initial[tools[page]] = true;
     return initial;
   }
-  // Older workspaces predate the outline switch. Do not rewrite their file on load.
-  if (data && typeof data === "object" && !Array.isArray(data) && !Object.hasOwn(data, tools.outline)) {
-    return { ...data, [tools.outline]: true } as Choices;
+  // Default newer switches in memory. Stored values take precedence.
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    return { [tools.outline]: true, [tools.keep]: true, ...data } as Choices;
   }
-  return data as Choices;
+  throw Error("Invalid tool settings");
 }
 
 type Disconnect = (() => void) & { refresh?(): void };
@@ -76,7 +76,6 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     });
   }
 
-  const shorthand = connectShorthandSettings(plugin, sy);
   const moves = connectBlockMove(plugin, sy, () => options.move, () => {
     if (view?.root.isConnected) view.go("move");
     else {
@@ -88,7 +87,7 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     tags: connection(() => connectCodedTags(sy.getModelByDockType, () => options.tags)),
     links: connection(() => connectLinkHoverCard(plugin, sy.fetchSyncPost, () => options.links)),
     outline: connection(() => connectHoverOutline(plugin, sy, () => options.outline)),
-    memo: shorthand?.enable,
+    keep: connectKeepTab(plugin, sy),
     move(enabled: boolean, changed: boolean) {
       moves?.enable(enabled);
       if (enabled && changed) moves?.refresh?.();
@@ -116,8 +115,7 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     return queue;
   }
 
-  // Merge just the current control into a fresh read. Never save a stale
-  // snapshot of other tools, or publish a shorthand draft incidentally.
+  // Merge just the current control into a fresh read of all tools.
   function refresh(change?: Change) {
     if (closed) return Promise.resolve();
     pending++;
@@ -161,7 +159,6 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
       choices = next;
       options = parsed;
       activate(previous);
-      if (ready) await shorthand?.apply?.();
     }).finally(() => {
       pending--;
       if (!closed) render();
@@ -175,7 +172,6 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
         if (closed || ready) return;
         ready = true;
         activate();
-        if (readable) await shorthand?.apply?.();
       });
     },
     close() {

@@ -1,7 +1,7 @@
 # TickT Toolkits
 
 Five tools for SiYuan 3.9.0 or later. Browse headings, move blocks across
-documents, set a destination for mobile quick notes, group coded tags and
+documents, keep a tab open with Ctrl+S, group coded tags and
 preview links.
 
 ## Getting started
@@ -14,12 +14,9 @@ Open **TickT Toolkits** in the desktop plugin settings. Choose a tool in
 All five start on. Switches and ordinary preferences save automatically.
 Other devices running this version follow once SiYuan syncs plugin data.
 Resetting a page preserves its switch and local verification.
-In **Quick notes**, save the destination manually or revert the draft.
 
 Turning a tool off keeps its saved preferences and previous changes.
-For example, disabling **Quick notes** stops phones from applying new destinations
-and leaves their current paths in place. Turning it back on resumes normal
-delivery. A change already submitted to SiYuan can still finish.
+A change already submitted to SiYuan can still finish.
 
 ## Hover outline
 
@@ -78,26 +75,16 @@ uncertain, check both locations before retrying. Switching block moves
 off clears the mark and stops a running check. A completed pass remains
 valid for its matching environment.
 
-## Quick notes on mobile
+## Keep tab open
 
-On desktop, open **TickT Toolkits → Quick notes** in the plugin settings.
-Select an open, unencrypted notebook. Enter a path or choose **Use Daily Note path**
-to copy its current plain Daily Note path template. Choose **Save settings**.
-The preview uses today's date for simple date templates. **Revert draft**
-returns to the last saved destination without publishing a change.
-Leaving the path blank tells SiYuan to create one document per capture.
+Enable **Open in the current tab** in SiYuan settings. On desktop, press
+**Ctrl+S** (**⌘S** on macOS) in a document to keep its tab open. For example,
+press Ctrl+S in A, then open B and C. A stays open and C replaces B if you
+left B unedited.
 
-Enable this plugin on each phone and sync workspace plugin data. The
-desktop shows the last saved destination. **Each phone overwrites its local
-notebook and path once** when it receives a new destination, then reports
-the result locally. Later changes on the phone persist
-until the next change from desktop. If the notebook is unavailable, open
-it on the phone and restart SiYuan after syncing.
-
-SiYuan imports captures using the settings active at import time. It
-evaluates the path then, so a batch can land on the following day. A
-template error can produce separate documents. The daily note body
-template is not applied. Existing notes stay unchanged.
+The shortcut leaves the document and undo history unchanged. The tab stays
+unpinned and you can close it as usual. To reassign the shortcut, look for
+**Keep current document tab open** in SiYuan’s keyboard shortcut settings.
 
 ## Coded tags
 

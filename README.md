@@ -5,7 +5,7 @@
 [中文使用说明](apps/plugin/public/README_zh_CN.md) · [English guide](apps/plugin/public/README.md) · [Download package.zip](https://github.com/CherryGS/sy-tickt-toolkits/releases/latest/download/package.zip)
 
 Five tools for SiYuan 3.9.0 or later. Hover over the block slider to browse
-headings, move marked blocks across documents, route mobile quick notes,
+headings, move marked blocks across documents, keep a tab open with Ctrl+S,
 group coded tags and preview Bilibili and GitHub links.
 
 ## Install

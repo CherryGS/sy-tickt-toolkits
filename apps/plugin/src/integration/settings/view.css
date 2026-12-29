@@ -66,10 +66,8 @@
   & .tt-grid button[data-page] { padding: 17px; border: 1px solid var(--line); border-radius: 8px; }
   & .tt-grid span { margin-left: auto; font-size: 13px; color: var(--muted); }
   & .tt-note, & .tt-detail.config-item { margin: 20px 0 0; padding: 15px 18px; background: var(--side); border-radius: 8px; border: none; }
-  & .tt-detail p { margin: 0 0 12px; }
-  & [data-panel=move] .tt-detail { display: flex; flex-direction: column-reverse; gap: 5px; }
-  & [data-panel=move] .tt-detail p { margin: 0; font-size: 12px; }
-  & .tt-detail.config-item:has(form) { background: transparent; padding: 0; }
+  & .tt-detail { display: flex; flex-direction: column-reverse; gap: 5px; }
+  & .tt-detail p { margin: 0; font-size: 12px; }
   & .tt-detail output { display: block; margin-top: 3px; }
   & .tt-tree { white-space: pre-wrap; line-height: 2.3; }
   & .tt-example { margin: 8px 0 0; padding: 9px 19px; line-height: 1.85; }

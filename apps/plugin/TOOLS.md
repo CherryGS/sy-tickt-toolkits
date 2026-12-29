@@ -8,7 +8,7 @@ note for its design, code, data and checks.
 | --- | --- | --- |
 | Tags, code, hierarchy, classification, expand, collapse, fold, 标签, 编码, 逐层, 展开, 折叠 | Group coded tags and step each branch one level with the panel buttons | [coded-tag-display](src/tools/coded-tag-display/README.md) |
 | Hover, tooltip, link, preview, Bilibili, BV, GitHub, 链接, 悬停, 预览, 分P | Read video or repository details in a note | [link-hover-card](src/tools/link-hover-card/README.md) |
-| Mobile, shorthand, quick capture, daily note, settings, sync, 闪念速记, 日记路径, 插件设置 | Set the mobile shorthand destination on desktop | [shorthand-settings](src/tools/shorthand-settings/README.md) |
+| Tab, preview, keep open, Ctrl+S, Cmd+S, 页签, 标签页, 窗口, 编辑过, 替换 | Keep the active preview document open | [keep-tab](src/tools/keep-tab/README.md) |
 | Gutter, move, drag, references, compatibility, attribute view, nested lists, 数据库, 列表, 块移动, 标记为移动源, 追加到移动源, 从移动源移除, 取消标记 | Verify the Windows desktop and move marked blocks before or after a target | [marked-block-move](src/tools/marked-block-move/README.md) |
 | Outline, headings, slider, navigation, 大纲, 标题, 悬浮, 分屏, 滑条 | Navigate headings in the hovered desktop editor | [hover-outline](src/tools/hover-outline/README.md) |
 
@@ -28,7 +28,7 @@ The optional `options` object groups preferences by page. See
 [fields and validation](src/integration/settings/options.ts) and
 [settings pages](src/integration/settings/view.ts) for controls and previews.
 It owns the desktop Setting, fresh reads, save ordering and adapter lifetimes.
-[Detail rows](src/integration/tool-details.ts) preserve drafts until the dialog closes.
+[Detail rows](src/integration/tool-details.ts) mount the block move verification panel.
 
 - **Change** the owner and refresh its note and lookup terms. For a shared
   dependency trace its other consumers before changing it.

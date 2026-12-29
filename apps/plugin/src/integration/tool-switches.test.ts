@@ -12,7 +12,7 @@ vi.mock("./link-hover-card", () => ({ connectLinkHoverCard: vi.fn(() => vi.fn())
 
 const defaults = {
   "coded-tag-display": true,
-  "link-hover-card": true, "shorthand-settings": true, "marked-block-move": true, "hover-outline": true,
+  "link-hover-card": true, "keep-tab": true, "marked-block-move": true, "hover-outline": true,
 };
 const missing = { code: 404, msg: "missing", data: null };
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -23,33 +23,17 @@ function deferred<T>() {
 }
 
 function fixture(mobile = false, connect = connectTools) {
-  const notebook = "20261221091011-abcdefg";
-  const state = {
-    choices: missing as unknown,
-    destination: { notebook, path: "/notes", revision: "a".repeat(32) },
-    receipt: null as unknown,
-  };
-  const config = { readonly: false, fileTree: { shorthandSavePath: "" } };
+  const state = { choices: missing as unknown };
+  const config = { readonly: false, fileTree: { openFilesUseCurrentTab: true } };
   vi.stubGlobal("siyuan", { config, isPublish: false });
   const read = vi.fn(async () => state.choices);
   const saveData = vi.fn(async (_file: string, choices: unknown) => {
     state.choices = choices;
     return { code: 0 };
   });
-  const writes: unknown[] = [];
-  const fetchSyncPost = vi.fn(async (url: string, body: { path?: string; val?: unknown }) => {
-    switch (url) {
-      case "/api/file/getFile":
-        if (body.path === "/data/storage/petal/test/tool-switches.json") return read();
-        if (body.path === "/data/storage/petal/test/shorthand.json") return state.destination;
-        throw Error("unexpected path");
-      case "/api/notebook/lsNotebooks":
-        return { code: 0, data: { notebooks: [{ id: notebook, name: "Test", closed: false, encrypted: false }] } };
-      case "/api/storage/getLocalStorageVal": return { code: 0, data: state.receipt };
-      case "/api/storage/setLocalStorageVal": state.receipt = body.val; return { code: 0 };
-      case "/api/setting/setFiletree": writes.push(body); return { code: 0, data: body };
-      default: throw Error(url);
-    }
+  const fetchSyncPost = vi.fn(async (url: string, body: { path?: string }) => {
+    if (url === "/api/file/getFile" && body.path === "/data/storage/petal/test/tool-switches.json") return read();
+    throw Error("unexpected request");
   });
   class Setting {
     items: { createActionElement(): HTMLElement }[] = [];
@@ -63,17 +47,19 @@ function fixture(mobile = false, connect = connectTools) {
       }));
     }
   }
-  const plugin = { name: "test", setting: undefined as Setting | undefined, saveData };
+  const addCommand = vi.fn<(command: SiYuan.ICommand) => void>();
+  const getActiveTab = vi.fn();
+  const plugin = { name: "test", addCommand, setting: undefined as Setting | undefined, saveData };
   const showMessage = vi.fn();
   let confirm = () => {};
   const tools = connect(plugin as unknown as SiYuan.Plugin, {
     getFrontend: () => mobile ? "mobile" : "desktop", getBackend: () => mobile ? "android" : "linux",
-    Setting, fetchSyncPost, showMessage,
+    Setting, fetchSyncPost, showMessage, getActiveTab,
     confirm: (_title: string, _message: string, yes: () => void) => { confirm = yes; },
   } as unknown as typeof SiYuan);
   const open = async () => { plugin.setting!.open(); await tick(); };
   const input = (id: keyof typeof defaults) => document.querySelector<HTMLInputElement>('[name="' + id + '"]')!;
-  return { tools, plugin, state, read, saveData, open, input, showMessage, writes, config, confirm: () => confirm() };
+  return { tools, plugin, state, read, saveData, open, input, showMessage, addCommand, getActiveTab, fetchSyncPost, config, confirm: () => confirm() };
 }
 
 afterEach(() => {
@@ -110,36 +96,69 @@ it("waits for preferences and layout, then connects only changed adapters throug
   for (const adapter of adapters) expect(vi.mocked(adapter).mock.results[1]!.value).toHaveBeenCalledOnce();
 });
 
-it("retains the desktop draft while saving one fresh choice and serializing delivery behind it", async () => {
+it("saves one fresh choice and serializes delivery behind it", async () => {
   const f = fixture();
   await f.tools.refresh();
   await f.open();
-  const path = document.querySelector<HTMLInputElement>("form input")!;
-  path.value = "/draft";
-  path.dispatchEvent(new Event("input", { bubbles: true }));
   f.state.choices = { ...defaults, "link-hover-card": false };
   const save = deferred<{ code: number }>();
   f.saveData.mockReturnValueOnce(save.promise);
-  f.input("shorthand-settings").click();
+  f.input("keep-tab").click();
   f.input("hover-outline").click();
   await tick();
   const delivery = f.tools.refresh();
   await tick();
   expect(f.saveData).toHaveBeenCalledOnce();
-  expect(f.saveData).toHaveBeenCalledWith("tool-switches.json", { ...defaults, "link-hover-card": false, "shorthand-settings": false });
+  expect(f.saveData).toHaveBeenCalledWith("tool-switches.json", { ...defaults, "link-hover-card": false, "keep-tab": false });
   expect(f.read).toHaveBeenCalledTimes(3);
   expect(f.input("hover-outline").disabled).toBe(true);
-  f.state.choices = { ...defaults, "link-hover-card": false, "shorthand-settings": false };
+  f.state.choices = { ...defaults, "link-hover-card": false, "keep-tab": false };
   save.resolve({ code: 0 });
   await delivery;
-  expect(path.closest(".config-item")?.classList.contains("fn__none")).toBe(true);
   expect(f.input("link-hover-card").checked).toBe(false);
-  f.input("shorthand-settings").click();
+  f.input("keep-tab").click();
   await tick();
-  expect(document.querySelector("form input")).toBe(path);
-  expect(path.value).toBe("/draft");
-  expect(path.closest(".config-item")?.classList.contains("fn__none")).toBe(false);
+  expect(f.input("keep-tab").checked).toBe(true);
   expect(f.saveData).toHaveBeenCalledTimes(2);
+  f.tools.close();
+});
+
+it("defaults keep-tab on for existing users and gates one native command across sync and unload", async () => {
+  const f = fixture();
+  const old: Partial<typeof defaults> = { ...defaults };
+  delete old["keep-tab"];
+  f.state.choices = { ...old, "shorthand-settings": false };
+  const header = document.createElement("li");
+  header.className = "item item--focus item--unupdate";
+  const model = { editor: { protyle: {} } };
+  Object.assign(model.editor.protyle, { model });
+  f.getActiveTab.mockReturnValue({ headElement: header, model });
+  const command = f.addCommand.mock.calls[0]![0];
+  const context = { source: "shortcut", focus: "editor" } as const;
+  expect(command.hotkey).toBe("⌘S");
+  expect(command.when!(context)).toBe(false);
+  await f.open();
+  document.body.append(header);
+  expect(f.saveData).not.toHaveBeenCalled();
+  expect(f.input("keep-tab").checked).toBe(true);
+  expect(document.querySelector('[name="shorthand-settings"]')).toBeNull();
+  expect(command.when!(context)).toBe(true);
+  f.input("keep-tab").click();
+  await tick();
+  expect(f.state.choices).toEqual({ ...defaults, "keep-tab": false, "shorthand-settings": false });
+  expect(command.when!(context)).toBe(false);
+  command.callback!();
+  expect(header.classList.contains("item--unupdate")).toBe(true);
+  f.state.choices = defaults;
+  await f.tools.refresh();
+  expect(f.addCommand).toHaveBeenCalledOnce();
+  expect(command.when!(context)).toBe(true);
+  command.callback!();
+  expect(header.className).toBe("item item--focus");
+  expect(command.when!(context)).toBe(false);
+  f.tools.close();
+  header.classList.add("item--unupdate");
+  expect(command.when!(context)).toBe(false);
 });
 
 it("keeps unreadable settings inactive until retry, preserves a known state and never writes on a failed read", async () => {
@@ -187,29 +206,18 @@ it("ignores late reads and queued deliveries after teardown", async () => {
   expect(connectCodedTags).not.toHaveBeenCalled();
 });
 
-it("honors mobile receipts across disable and reactivation and waits for readable switches before applying", async () => {
+it("loads only switches on mobile, even with a retired destination switch", async () => {
   const f = fixture(true);
-  expect(f.plugin.setting).toBeUndefined();
-  f.state.choices = { ...defaults, "shorthand-settings": false };
+  f.state.choices = { ...defaults, "shorthand-settings": true };
   await f.tools.refresh();
   await f.tools.layoutReady();
-  expect(f.writes).toHaveLength(0);
-  f.state.choices = defaults;
   await f.tools.refresh();
-  expect(f.writes).toHaveLength(1);
-  f.config.fileTree.shorthandSavePath = "/manual";
-  f.state.choices = { ...defaults, "shorthand-settings": false };
-  await f.tools.refresh();
-  f.state.choices = defaults;
-  await f.tools.refresh();
-  expect(f.config.fileTree.shorthandSavePath).toBe("/manual");
-  f.state.destination.revision = "b".repeat(32);
-  f.read.mockRejectedValueOnce(Error());
-  await f.tools.refresh();
-  expect(f.writes).toHaveLength(1);
-  await f.tools.refresh();
-  await f.tools.refresh();
-  expect(f.writes).toHaveLength(2);
+  expect(f.plugin.setting).toBeUndefined();
+  expect(f.addCommand).not.toHaveBeenCalled();
+  expect(f.fetchSyncPost).toHaveBeenCalledTimes(2);
+  expect(f.read).toHaveBeenCalledTimes(2);
+  expect(f.showMessage).not.toHaveBeenCalled();
+  f.tools.close();
 });
 
 const find = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(".tt-settings " + selector)!;
@@ -294,16 +302,13 @@ it("confirms a scoped reset, preserves activation and ignores stale confirmation
     links: options.links, tags: { code: true, step: true, extra: 4 },
   } });
   expect(key("code").checked).toBe(true);
-  go("memo");
-  const draft = find<HTMLInputElement>("form input");
-  draft.value = "/draft";
-  draft.dispatchEvent(new Event("input"));
-  go("general");
-  go("memo");
-  expect(draft.value).toBe("/draft");
-  find(".tt-reset").click();
-  f.confirm();
-  expect(draft.value).toBe("/notes");
+  go("keep");
+  expect(find(".tt-reset").hidden).toBe(true);
+  expect(find("[data-panel=keep]").textContent).toContain("Ctrl+S");
+  expect(find(".tt-keep-hint").hidden).toBe(true);
+  f.config.fileTree.openFilesUseCurrentTab = false;
+  await f.tools.refresh();
+  expect(find(".tt-keep-hint").hidden).toBe(false);
   expect(f.saveData).toHaveBeenCalledOnce();
   go("outline");
   find(".tt-reset").click();
