@@ -1,132 +1,168 @@
 # TickT Toolkits
 
-Five tools for SiYuan 3.9.0 or later. Browse headings, move blocks across
-documents, keep a tab open with Ctrl+S, group coded tags and
-preview links.
+Keep a project plan open with **Ctrl+S** while you browse reference notes.
+Jump through a long document by heading, organize tags by code, preview
+links and move related blocks into one place.
 
-## Getting started
+Requires **SiYuan 3.9.0 or later**. All five tools start on. Each has its own switch.
 
-The plugin follows SiYuan’s interface language at startup. Chinese variants
-use Simplified Chinese. Other languages use English.
+> **Link previews contact external services.** Hovering over a link can send
+> a video ID to Bilibili or a repository owner and name to GitHub. In
+> **Link previews**, disable either site or require Ctrl or Alt while hovering.
 
-Open **TickT Toolkits** in the desktop plugin settings. Choose a tool in
-**General** or use the search field. Each tool has a switch beside its title.
-All five start on. Switches and ordinary preferences save automatically.
-Other devices running this version follow once SiYuan syncs plugin data.
-Resetting a page preserves its switch and local verification.
+## Quick start
 
-Turning a tool off keeps its saved preferences and previous changes.
-A change already submitted to SiYuan can still finish.
+1. If you downloaded `package.zip`, open **Marketplace → Downloaded → Install local package**
+   in SiYuan. Select the ZIP and enable **TickT Toolkits**.
+2. On desktop, open a document with headings that takes more than one screen
+   to read. Hover over the block slider or the up/down arrows on the right
+   for 300 ms to see the outline.
+3. Click a heading to jump there. The outline stays open by default so you
+   can jump again. Press **Esc** to close it.
+
+Open **TickT Toolkits → General** in desktop plugin settings to choose a tool,
+or search for a setting. The switch beside each tool’s title turns it on or off.
 
 ## Hover outline
 
-On desktop, hover over the block slider or up/down arrows on the right of
-a document for 300 ms. A document that fits on one screen or has no headings
-needs no panel. Search titles, fold branches, or pick an expansion level.
-Click a title to jump in the same pane, including in a long document.
-The panel stays open for another jump. The current section is centered
-on opening and highlighted as you read.
+Jump between headings in the same pane. The outline centers the current
+section when it opens and highlights your position as you read. Search
+headings, fold branches or choose how many levels to show. Documents that
+fit on one screen or have no headings skip the outline.
 
-Leave both areas for 500 ms or press Escape to close. Pin to keep the
-outline open while editing. Unpin, switch documents or press Escape to
-dismiss it. Folds are remembered in this window until the last view of
-the document closes. In **Hover outline**, adjust both delays, width, initial
-depth, fold memory, initial positioning and whether to close on a jump.
-
-## Block move
-
-On Windows desktop, open **Block move** in the plugin settings and choose
-**Verify block moves**. The check uses temporary test notes. You can close settings
-and return to see progress. Each desktop needs its own successful check
-after a version change.
-
-Select blocks and open the block menu. Choose **Plugin → Block move → Mark for moving**.
-For more blocks from the same document, use
-**Add to marked blocks**. Ctrl-select a group to add several at once. A mixed group
-adds only new blocks. Select only marked blocks to use **Remove from marked blocks**.
-Removing the last one cancels the mark. Keep the whole set loaded in one
-editor while revising it. The move follows document order, including
-across documents.
-
-Use the gutter of a whole database or list to move it with its original
-ID. Database rows and columns have their own operations. List items can
-come from different parents and depths. Adding a parent replaces its
-marked descendants, and adding a descendant replaces its marked ancestors.
-SiYuan may select a whole sublist when it contains just one item. Check
-the highlight before moving. To keep a list intact, choose a paragraph
-as the destination. Dropping a whole list beside an item could discard
-the list ID and is unavailable.
-
-By default, an amber bar and tint identify each selected source. You can
-change the color and fill opacity or hide the highlight while keeping the selection.
-These marks leave the note unchanged. A folded heading carries its hidden
-section and a list item carries its children. In the same window, open a
-target block's **Plugin → Block move** submenu. Choose **Move before this block**
-or **Move after this block**. For a folded heading, **Move after folded section**
-places the blocks after its hidden contents.
-Moves start immediately by default. You can require confirmation for
-cross-document moves or for every move. Cancel to keep the selection.
-You can mute success messages. Warnings still appear. Use SiYuan’s undo
-to reverse a completed move.
-
-Choose **Clear mark** to clear the selection. If a target is refused,
-choose another. If the source changed, mark it again. If the result is
-uncertain, check both locations before retrying. Switching block moves
-off clears the mark and stops a running check. A completed pass remains
-valid for its matching environment.
+- **While editing**, pin the outline to keep it open. Unpin it, switch
+  documents or press Esc to dismiss it.
+- **While browsing**, move the pointer away from both the controls and the
+  outline. It closes after 500 ms by default. This window remembers folds
+  until you close the last view of the document.
+- **In settings**, adjust the open and close delays, width, initial depth,
+  fold memory, automatic positioning and whether to close after a jump.
 
 ## Keep tab open
 
 Enable **Open in the current tab** in SiYuan settings. On desktop, press
-**Ctrl+S** (**⌘S** on macOS) in a document to keep its tab open. For example,
-press Ctrl+S in A, then open B and C. A stays open and C replaces B if you
-left B unedited.
+**Ctrl+S** (**⌘S** on macOS) to keep the current tab open as if you had
+edited the document.
 
-The shortcut leaves the document and undo history unchanged. The tab stays
-unpinned and you can close it as usual. To reassign the shortcut, look for
+For example, open your project plan and press Ctrl+S. Open one reference
+note, then another. The second replaces the first if you left it unedited
+and didn’t keep it. Your plan stays open alongside the second note.
+
+The shortcut leaves the document, undo history and pin status unchanged.
+Close the tab as usual. To reassign the shortcut, search for
 **Keep current document tab open** in SiYuan’s keyboard shortcut settings.
 
 ## Coded tags
 
-In **Coded tags**, grouping and one-level toolbar actions can be turned off
-independently. Both start on. On desktop and mobile, each click on **Expand** or **Collapse** in the
-toolbar moves each branch one level in every sort order, including manual.
-Expand reveals the immediate children of each visible folded tag. Collapse
-closes the deepest open branches under each tag. If a deeper branch is
-still open, its siblings stay visible for this step.
+Choose automatic sorting in the desktop or mobile tag panel. With these
+four standalone tags, the panel shows a tree.
 
-In automatic sort modes, the panel groups standalone tags written as
-`Code - Title` with one space on each side of the hyphen. Start with
-`A`–`Y`. Each additional digit or uppercase English letter adds a level,
-including zero. Group the characters after the first letter in threes,
-separating groups with a period. For example, `C123.12 - Mystery` belongs
-under `C123.1 - Fiction`. The panel leaves `C123.1.2 - Mystery` ungrouped.
+```text
+C - Computing
+├─ C1 - Programming
+│  └─ C11 - Python
+└─ C2 - Operating systems
+```
 
-Use unique formal codes across the workspace. Titles can repeat. The panel
-skips missing or duplicated parent codes and sorts formal siblings in ASCII
-order, so `C9` precedes `CA`. Temporary tags beginning with `Z` can share
-codes. They and native slash paths keep their original structure.
+**Naming tags**
 
-Use a row arrow to toggle a single branch and the name to search for that
-tag. While filtering, the buttons and arrows affect only the matching paths.
-Clear the filter to restore your previous folds. Folds last only in the
-current panel. Switch to manual sorting to reorder the original tags.
-Grouping leaves names, counts, notes and saved order unchanged. If the
-panel is incompatible, SiYuan continues to show its ordinary tree.
+- Use `Code - Title` with one space on each side of the hyphen. Start with
+  `A` through `Y`. Each additional digit or uppercase English letter adds a
+  level, including zero.
+- Group the characters after the first letter in threes, separated by periods.
+  The panel places `C123.12 - Mystery` under `C123.1 - Fiction` and leaves
+  `C123.1.2 - Mystery` ungrouped.
+- Use unique formal codes across the workspace. Titles can repeat. The
+  panel skips missing or duplicated parent codes to find the nearest unique
+  ancestor. Siblings follow ASCII order, so `C9` precedes `CA`. Temporary
+  tags starting with `Z` can share codes. They and native slash paths keep
+  their original structure.
+
+**Browsing tags**
+
+Click an arrow to toggle a branch or a name to search for that tag. Each
+click on **Expand** reveals one level of children. **Collapse** closes the
+deepest open level in each branch. While filtering, these actions affect
+only matching paths. Clear the filter to restore your previous folds.
+Fold memory lasts for the current panel.
+
+Grouping leaves tag names, counts, notes and saved order unchanged. Switch
+to manual sorting to reorder tags. The toolbar still works one level at a
+time. You can turn grouping and one-level actions off independently. If the
+panel is incompatible, SiYuan displays its ordinary tree.
 
 ## Link previews
 
-In **Link previews**, control Bilibili and GitHub separately. You can require
-Ctrl or Alt while hovering, change open and close delays, hide video
-covers or set the shared cache lifetime to zero to disable reuse.
+Hover over a text link in a note while editing, reading or previewing.
+Move onto the card to scroll, or press **Esc** to dismiss it. Click the
+original link to open it as usual.
 
-Pause the mouse over a direct Bilibili video link or GitHub repository
-home page in a note, including read-only and preview modes. Move onto
-the card to scroll, or press Escape to dismiss it. Open the original
-link as usual. Short links and deeper repository pages are skipped.
+| Supported link | Details you can see |
+| --- | --- |
+| Direct Bilibili video link, including a specific part | Title, uploader, duration, cover and part information |
+| Public GitHub repository home page | Description, main language and star count |
 
-After the pause, SiYuan requests public details anonymously using just
-the video ID or repository name. Video covers come from Bilibili's
-image service. Each window reuses successful results for ten minutes
-in memory by default. If details are unavailable, leave and hover again later.
+The plugin skips short links and deeper repository pages. Public lookups
+exclude note text and account credentials. Video covers come from Bilibili’s
+image service. Turning covers off skips the image requests.
+
+Each window caches successful results in memory for ten minutes by default.
+Set the cache duration to zero to disable reuse. You can also adjust the
+open and close delays. If a preview fails, move away and hover again later.
 Service limits may delay retries.
+
+## Block move
+
+On **Windows desktop**, open **Block move** and choose **Verify block moves**.
+The check starts a temporary copy of the SiYuan desktop and kernel with
+test notes in an isolated workspace. Close settings and return later to see progress.
+Each computer needs its own successful check after a SiYuan version change.
+
+### Move several blocks to another document
+
+1. Select blocks in one document. Open the block menu and choose
+   **Plugin → Block move → Mark for moving**. Ctrl-select to include
+   nonadjacent blocks.
+2. **Check the amber highlights.** Marks leave the note unchanged. A folded
+   heading carries its hidden section and a list item carries its children.
+3. Open the destination document in the same window. In the target block’s
+   **Plugin → Block move** menu, choose **Move before this block** or
+   **Move after this block**. The blocks retain their original order.
+   For a folded heading, **Move after folded section** places the blocks
+   after its hidden contents.
+
+**Choosing a destination moves the blocks immediately by default.** You can
+require confirmation for cross-document moves or for every move. Cancelling
+keeps the marks. Use SiYuan’s undo to reverse a completed move. If the result
+is uncertain, check both locations before retrying.
+
+### Adjust what moves
+
+- **Add or remove blocks.** Keep all source blocks loaded in one editor.
+  **Add to marked blocks** adds only new blocks from a mixed selection.
+  Select only marked blocks to use **Remove from marked blocks**. Removing
+  the last block or choosing **Clear mark** clears the selection. Mark the
+  source again if its content changes.
+- **List items.** Select across parents and depths. Adding a parent replaces
+  its marked descendants. Adding a descendant replaces its marked ancestors.
+  SiYuan may select a whole sublist when it contains just one item.
+- **Whole lists and databases.** Use the container’s gutter to keep its
+  original block ID. For a whole list, choose a paragraph as the destination.
+  The plugin disables targets that could discard the list ID. Use the
+  database’s own controls for its rows and columns.
+
+You can adjust highlight color and opacity, hide the highlight or mute
+success messages. Warnings still appear. Switching off block moves clears
+the mark and stops a running check. A completed pass stays valid for the
+matching environment.
+
+## Settings and sync
+
+Switches and preferences save automatically. Other devices running the same
+plugin version follow when SiYuan syncs workspace plugin data. **Reset this page**
+preserves the switch and local verification. Turning a tool off keeps its
+preferences and completed changes. An action already submitted to SiYuan
+can still finish.
+
+The plugin follows SiYuan’s interface language at startup. Chinese variants
+use Simplified Chinese. Other languages use English.
