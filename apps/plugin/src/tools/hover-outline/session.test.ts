@@ -29,6 +29,7 @@ function fixture() {
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   document.body.replaceChildren();
 });
 
@@ -56,7 +57,22 @@ it("ignores transit, tolerates the gap and dismisses until a new entry", async (
   expect(target.watch.mock.calls[1]![0].aborted).toBe(true);
 });
 
-it("pins the owner across other hovers and clicks, then closes on unpin or lost ownership", async () => {
+it("keeps the open panel on unpin until the pointer leaves both surfaces", async () => {
+  const { open, session, button, options } = fixture();
+  options.leave = 0;
+  await open();
+  const pin = button("header button")!;
+  pin.click();
+  session.leave();
+  session.stay();
+  pin.click();
+  await tick(700);
+  expect(pin.isConnected).toBe(true);
+  session.leave();
+  expect(session.element).toBeUndefined();
+});
+
+it("pins across other hovers and clicks and restores the leave delay when unpinned outside", async () => {
   const { open, session, target, button, follow } = fixture();
   await open();
   button("header button")!.click();
@@ -66,12 +82,67 @@ it("pins the owner across other hovers and clicks, then closes on unpin or lost 
   await tick(700);
   expect(session.owner).toBe(target.editor);
   button("header button")!.click();
+  await tick(499);
+  session.stay();
+  await tick(500);
+  expect(session.owner).toBe(target.editor);
+  session.leave();
+  await tick(500);
   expect(session.element).toBeUndefined();
   await open();
   button("header button")!.click();
   target.live.mockReturnValue(false);
   follow();
   expect(session.element).toBeUndefined();
+});
+
+it("drags only by the header, keeps the position for this opening and resumes dismissal", async () => {
+  const { open, session, button, follow, reload, target } = fixture();
+  await open();
+  const panel = session.element!;
+  const header = panel.querySelector("header")!;
+  header.setPointerCapture = vi.fn();
+  vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(new DOMRect(40, 20, 320, 400));
+  const send = (from: Element, type: string, clientX = 50, clientY = 35) =>
+    from.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, clientX, clientY }));
+  for (const control of panel.querySelectorAll("button, select, input")) send(control, "pointerdown");
+  expect(header.setPointerCapture).not.toHaveBeenCalled();
+  send(header.querySelector("strong")!, "pointerdown");
+  expect(header.setPointerCapture).toHaveBeenCalledWith(1);
+  session.leave();
+  await tick(600);
+  send(header, "pointermove", 110, 215);
+  expect(panel.style.left).toBe("100px");
+  expect(panel.style.top).toBe("200px");
+  session.stay();
+  send(header, "pointerup");
+  expect(button("header button")!.getAttribute("aria-pressed")).toBe("false");
+  follow();
+  reload();
+  await tick(600);
+  expect(target.read).toHaveBeenCalledTimes(2);
+  expect(target.place).toHaveBeenCalledOnce();
+  vi.stubGlobal("innerWidth", 380);
+  vi.stubGlobal("innerHeight", 550);
+  follow();
+  await tick(30);
+  expect(panel.style.left).toBe("60px");
+  expect(panel.style.top).toBe("150px");
+  button("header button")!.click();
+  send(header, "pointerdown");
+  send(header, "pointermove", -100, innerHeight + 100);
+  send(header, "lostpointercapture");
+  send(header, "pointermove", 200, 200);
+  expect(panel.style.left).toBe("0px");
+  expect(panel.style.top).toBe(innerHeight - 400 + "px");
+  button("header button")!.click();
+  send(header, "pointerdown");
+  session.leave();
+  send(header, "pointercancel");
+  await tick(500);
+  expect(panel.isConnected).toBe(false);
+  await open();
+  expect(target.place).toHaveBeenCalledTimes(2);
 });
 
 it("remembers folds per document until last close or memory is disabled", async () => {

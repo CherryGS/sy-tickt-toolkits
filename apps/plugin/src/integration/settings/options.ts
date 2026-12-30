@@ -97,7 +97,7 @@ export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
     },
     closeOnJump: {
       title: t("点击标题后收起", "Close after selecting a heading"),
-      note: t("固定时保持打开，再点图钉或按 Esc 关闭。", "Stays open when pinned. Unpin or press Esc to close."),
+      note: t("固定时跳转后保持打开，取消固定后恢复此设置。", "The outline stays open after a jump while pinned. Unpin to restore this setting."),
     },
   },
   move: {

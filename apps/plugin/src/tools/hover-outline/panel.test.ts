@@ -56,6 +56,7 @@ it("keeps the editor focused, prints plain text and delegates only explicit acti
   pin.click();
   panel.update(data);
   expect(pin.getAttribute("aria-pressed")).toBe("true");
+  expect(pin.getAttribute("aria-label")).toBe("取消固定大纲");
   pin.click();
   expect(panel.pin.mock.calls).toEqual([[true], [false]]);
 });

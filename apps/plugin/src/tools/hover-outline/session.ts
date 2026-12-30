@@ -1,4 +1,5 @@
 import { t } from "../../locale";
+import { draggable } from "./drag";
 import { createPanel, type Heading, type OutlineOptions } from "./panel";
 
 export interface OutlineTarget {
@@ -17,6 +18,7 @@ type Visit = {
   target: OutlineTarget;
   life: AbortController;
   panel?: Panel;
+  drag?: ReturnType<typeof draggable>;
   pinned: boolean;
   inside: boolean;
   reveal: boolean;
@@ -63,12 +65,16 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
     });
   }
 
+  function place(v: Visit, panel: Panel) {
+    if (!v.drag?.place()) v.target.place(panel.element, options().width, options().leave ? 8 : 0);
+  }
+
   function follow(v: Visit) {
     if (frame !== undefined || !valid(v)) return;
     frame = requestAnimationFrame(() => {
       frame = undefined;
       if (!valid(v) || !v.panel) return;
-      v.target.place(v.panel.element, options().width, options().leave ? 8 : 0);
+      place(v, v.panel);
       locate(v);
     });
   }
@@ -101,12 +107,13 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
       pin(pinned) {
         if (!valid(v)) return;
         v.pinned = pinned;
-        if (!pinned) dismiss();
-        else clearTimeout(timer);
+        if (pinned) clearTimeout(timer);
+        else closeIfOutside(v);
       },
     });
     document.body.append(panel.element);
     v.panel = panel;
+    v.drag = draggable(panel.element, () => closeIfOutside(v));
     // A slow initial lookup may be superseded by resize or a newer selection.
     // Stop trying to center as soon as the reader starts using the list.
     const browsing = () => { v.reveal = false; };
@@ -132,7 +139,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
       if (!headings.length) return dismiss();
       const panel = v.panel ?? mount(v);
       panel.update(headings);
-      v.target.place(panel.element, options().width, options().leave ? 8 : 0);
+      place(v, panel);
       locate(v);
     } catch {
       if (signal.aborted || !valid(v)) return;
@@ -145,7 +152,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
     if (closed) return;
     if (active && valid(active)) {
       if (active?.target.editor === target.editor && active.target.root === target.root) return stay();
-      if (active?.pinned) return;
+      if (active?.pinned || active?.drag?.dragging) return;
     }
     dismiss();
     const v: Visit = {
@@ -163,8 +170,11 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
   function leave() {
     if (!active || !active.inside) return;
     active.inside = false;
-    if (active.pinned) return;
-    if (!active.panel || !options().leave) return dismiss();
+    closeIfOutside(active);
+  }
+  function closeIfOutside(v: Visit) {
+    if (active !== v || v.inside || v.pinned || v.drag?.dragging) return;
+    if (!v.panel || !options().leave) return dismiss();
     timer = window.setTimeout(dismiss, options().leave);
   }
   return {

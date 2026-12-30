@@ -30,8 +30,10 @@ section when it opens and highlights your position as you read. Search
 headings, fold branches or choose how many levels to show. Documents that
 fit on one screen or have no headings skip the outline.
 
-- **While editing**, pin the outline to keep it open. Unpin it, switch
-  documents or press Esc to dismiss it.
+- **Move the outline** by dragging its title bar, even while pinned.
+  It opens beside the controls again next time.
+- **While editing**, pin the outline to keep it open. Unpin it to resume
+  automatic closing. Press Esc or switch documents to close it immediately.
 - **While browsing**, move the pointer away from both the controls and the
   outline. It closes after 500 ms by default. This window remembers folds
   until you close the last view of the document.

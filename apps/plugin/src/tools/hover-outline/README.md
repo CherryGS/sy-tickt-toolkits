@@ -8,9 +8,12 @@ and [tool index](../../../TOOLS.md).
 - [Workspace switches](../../integration/tool-switches.ts) connect the
   [SiYuan adapter](../../integration/hover-outline/index.ts) through the [public entry](index.ts).
   Check the adapter for editor eligibility, ownership, live heading and
-  location requests, panel placement and native navigation.
+  location requests, initial panel placement and native navigation.
 - [Session](session.ts) coordinates hover timing, dismissal, temporary
   pinning, cancellation and per-document memory in the current window.
+  Unpinning resumes the leave timer only when already outside both surfaces.
+  [Header dragging](drag.ts) captures the pointer and keeps the panel
+  inside the window for this opening, independent of pinning.
   [Panel](panel.ts) uses SiYuan's list and focused row classes for heading
   highlights. Keep [scoped styles](panel.css) for the overlay and controls.
   The session mounts and positions the panel before requesting initial
@@ -24,4 +27,4 @@ Run `pnpm --dir apps/plugin test hover-outline` for [panel](panel.test.ts),
 [session](session.test.ts) and [host](../../integration/hover-outline/)
 checks, then `pnpm check`. In a disposable desktop workspace, verify split
 views of one document, unloaded headings, native navigation controls,
-focus, search, pinning and Escape.
+focus, search, dragging across splits, resizing, unpinning and Escape.

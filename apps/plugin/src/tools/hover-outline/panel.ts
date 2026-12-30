@@ -28,7 +28,7 @@ export function createPanel(config: Config) {
   element.setAttribute("aria-label", t("大纲", "Outline"));
   element.innerHTML = `
     <header>
-      <strong>${t("大纲", "Outline")}</strong>
+      <strong title="${t("拖动以移动大纲", "Drag to move outline")}">${t("大纲", "Outline")}</strong>
       <select aria-label="${t("展开层级", "Heading depth")}" title="${t("展开层级", "Heading depth")}">
         <option value="" disabled>${t("自定义", "Custom")}</option>
         <option value="all">${t("全部展开", "Expand all")}</option>
@@ -132,7 +132,7 @@ export function createPanel(config: Config) {
   pin.onclick = () => {
     const pinned = pin.getAttribute("aria-pressed") !== "true";
     pin.setAttribute("aria-pressed", String(pinned));
-    pin.title = pinned ? t("取消固定并关闭大纲", "Unpin and close outline") : t("固定大纲", "Pin outline");
+    pin.title = pinned ? t("取消固定大纲", "Unpin outline") : t("固定大纲", "Pin outline");
     pin.setAttribute("aria-label", pin.title);
     config.pin(pinned);
   };
