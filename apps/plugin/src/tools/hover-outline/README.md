@@ -12,6 +12,9 @@ and [tool index](../../../TOOLS.md).
 - [Session](session.ts) coordinates hover timing, dismissal, temporary
   pinning, cancellation and per-document memory in the current window.
   Unpinning resumes the leave timer only when already outside both surfaces.
+  The adapter handles Escape anywhere for an unpinned panel. When pinned,
+  only handle Escape with focus inside the panel and offer a close button
+  beside the pin. Preserve editor Escape handling while writing.
   [Header dragging](drag.ts) captures the pointer and keeps the panel
   inside the window for this opening, independent of pinning.
   [Panel](panel.ts) uses SiYuan's list and focused row classes for heading

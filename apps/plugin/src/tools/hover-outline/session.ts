@@ -106,6 +106,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
     const panel = createPanel({
       depth, folds, jump: id => { void jump(v, id); },
       retry: () => { void load(v); },
+      close: () => { if (active === v) dismiss(); },
       pin(pinned) {
         if (!valid(v)) return;
         v.pinned = pinned;
@@ -188,6 +189,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
   return {
     enter, stay, leave, dismiss,
     get owner() { return active?.target.editor; },
+    get pinned() { return !!active?.pinned; },
     get element() { return active?.panel?.element; },
     interacting() { if (!active?.pinned) dismiss(); },
     forget(root: string) { memory.delete(root); },

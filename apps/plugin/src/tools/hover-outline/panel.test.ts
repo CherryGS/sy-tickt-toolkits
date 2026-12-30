@@ -15,7 +15,7 @@ const data: Heading[] = [
 function open(depth = 6, folds = new Map<string, boolean>()) {
   const jump = vi.fn();
   const pin = vi.fn();
-  const panel = createPanel({ depth, folds, jump, pin, retry: vi.fn() });
+  const panel = createPanel({ depth, folds, jump, pin, retry: vi.fn(), close: vi.fn() });
   const root = panel.element;
   document.body.append(root);
   panel.update(data);
@@ -191,10 +191,11 @@ it("uses English controls and leaves document headings unchanged", async () => {
   vi.stubGlobal("siyuan", { config: { lang: "en" } });
   try {
     const { createPanel } = await import("./panel");
-    const panel = createPanel({ depth: 6, folds: new Map(), jump: vi.fn(), pin: vi.fn(), retry: vi.fn() });
+    const panel = createPanel({ depth: 6, folds: new Map(), jump: vi.fn(), pin: vi.fn(), retry: vi.fn(), close: vi.fn() });
     panel.update(data);
     expect(panel.element.querySelector("input")!.placeholder).toBe("Search headings");
     expect(panel.element.querySelector("[aria-pressed]")!.getAttribute("title")).toBe("Pin outline");
+    expect(panel.element.querySelector("header button:last-child")!.getAttribute("title")).toBe("Close outline");
     expect(panel.element.querySelector("ul")!.textContent).toContain("笔记");
   } finally {
     vi.unstubAllGlobals();

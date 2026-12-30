@@ -17,7 +17,7 @@ Requires **SiYuan 3.9.0 or later**. All five tools start on. Each has its own sw
 2. On desktop, open a document. Hover over the block slider or the up/down arrows on the right
    for 300 ms to see the outline.
 3. Click a heading to jump there. The outline stays open by default so you
-   can jump again. Press **Esc** to close it.
+   can jump again. Press **Esc** to close an unpinned outline.
 
 Open **TickT Toolkits → General** in desktop plugin settings to choose a tool,
 or search for a setting. The switch beside each tool’s title turns it on or off.
@@ -32,7 +32,10 @@ headings, fold branches or choose how many levels to show.
   It opens beside the controls again next time.
 - **While writing**, pin the outline even in a short or blank document.
   It updates as you add or remove headings. Unpin it to resume
-  automatic closing. Press Esc or switch documents to close it immediately.
+  automatic closing.
+- **To close a pinned outline**, click **×** in the upper right or press
+  **Esc** while focus is inside the outline. Esc in the editor leaves it
+  open. Switching documents closes it.
 - **While browsing**, move the pointer away from both the controls and the
   outline. It closes after 500 ms by default. This window remembers folds
   until you close the last view of the document.

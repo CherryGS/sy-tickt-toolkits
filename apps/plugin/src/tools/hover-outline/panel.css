@@ -22,15 +22,17 @@
   & :is(button, select) { cursor: pointer; height: 26px; }
   & :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   & header, & label { display: flex; align-items: center; }
-  & header { flex: none; gap: 6px; padding: 8px 9px 7px 14px; cursor: grab; touch-action: none; }
+  & header { flex: none; gap: 2px; padding: 8px 6px 7px 10px; cursor: grab; touch-action: none; }
   & header:active { cursor: grabbing; }
   & strong { font-weight: 600; flex: 1; white-space: nowrap; }
-  & select { color: var(--muted); padding: 0 4px; font-size: 13px; }
+  & select { color: var(--muted); padding: 0 2px; font-size: 13px; }
   & option { color: var(--b3-theme-on-background); background: var(--b3-theme-background); }
-  & :is(header button, button[aria-expanded]) {
+  & :is(header button:not([hidden]), button[aria-expanded]) {
     flex: none; width: 26px; color: var(--muted); display: grid; place-items: center;
   }
   & :is(header button, select):hover { background: var(--hover); }
+  /* Reserve the close button and gap so pinning never moves the pin. */
+  & button[aria-pressed="false"] { margin-inline-end: 28px; }
   & button[aria-pressed="true"] { background: var(--active); color: var(--accent); }
   & label {
     flex: none; margin: 0 10px 7px; padding: 0 8px; gap: 7px; height: 30px;

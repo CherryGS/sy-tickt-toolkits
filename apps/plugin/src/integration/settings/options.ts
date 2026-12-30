@@ -72,7 +72,7 @@ export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
     },
     leave: {
       title: t("移开多久后关闭", "Close delay"),
-      note: t("离开导航条和大纲后计时。按 Esc 立即关闭。", "Starts when you leave both the controls and the outline. Press Esc to close immediately."),
+      note: t("未固定时，离开导航条和大纲后计时。固定后可点 × 关闭，Esc 仅在大纲内生效。", "Starts when you leave the controls and outline. If pinned, click × or press Esc with focus inside the outline."),
       range: [0, 1500, 50, " ms"],
     },
     width: {

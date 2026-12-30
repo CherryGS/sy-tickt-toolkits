@@ -42,6 +42,7 @@ export function connectHoverOutline(plugin: SiYuan.Plugin, sy: typeof SiYuan, se
   window.addEventListener("blur", session.interacting, { signal: handlers.signal });
   window.addEventListener("keydown", event => {
     if (event.key !== "Escape" || !session.owner || event.isComposing) return;
+    if (session.pinned && !inPanel(document.activeElement)) return;
     if (session.element) {
       event.preventDefault();
       event.stopPropagation();

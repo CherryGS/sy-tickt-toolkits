@@ -19,6 +19,7 @@ type Config = {
   jump: (id: string) => void;
   pin: (pinned: boolean) => void;
   retry: () => void;
+  close: () => void;
 };
 
 const chevron = '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg>';
@@ -37,6 +38,9 @@ export function createPanel(config: Config) {
       <button type="button" aria-pressed="false" aria-label="${t("固定大纲", "Pin outline")}" title="${t("固定大纲", "Pin outline")}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10M8 3l-1 9-3 3v1h16v-1l-3-3-1-9M12 16v6"/></svg>
       </button>
+      <button type="button" hidden aria-label="${t("关闭大纲", "Close outline")}" title="${t("关闭大纲", "Close outline")}">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
+      </button>
     </header>
     <label>
       <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
@@ -50,6 +54,8 @@ export function createPanel(config: Config) {
   element.prepend(style);
   const depth = element.querySelector("select")!;
   const pin = element.querySelector("button")!;
+  const close = element.querySelector<HTMLButtonElement>("header button:last-child")!;
+  close.onclick = config.close;
   const search = element.querySelector("input")!;
   const list = element.querySelector("ul")!;
   const empty = element.querySelector("p")!;
@@ -143,6 +149,7 @@ export function createPanel(config: Config) {
     pin.setAttribute("aria-pressed", String(pinned));
     pin.title = pinned ? t("取消固定大纲", "Unpin outline") : t("固定大纲", "Pin outline");
     pin.setAttribute("aria-label", pin.title);
+    close.hidden = !pinned;
     config.pin(pinned);
   };
   depth.onchange = () => {

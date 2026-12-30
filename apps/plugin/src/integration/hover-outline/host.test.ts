@@ -197,6 +197,58 @@ it("keeps an empty pinned outline live as the first heading appears, disappears 
   close();
 });
 
+it("passes Escape through during pending hover, composition and editing outside a pinned panel", async () => {
+  const { panel, close, send, body, rail, fetchSyncPost } = connected();
+  body.tabIndex = 0;
+  body.focus();
+  const escape = (isComposing = false) => {
+    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing });
+    const received = vi.fn();
+    document.addEventListener("keydown", received);
+    document.activeElement!.dispatchEvent(event);
+    document.removeEventListener("keydown", received);
+    return { prevented: event.defaultPrevented, received: received.mock.calls.length };
+  };
+  const passed = { prevented: false, received: 1 };
+  const consumed = { prevented: true, received: 0 };
+  rail.querySelector("input")!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  expect(escape()).toEqual(passed);
+  await vi.advanceTimersByTimeAsync(5);
+  expect(fetchSyncPost).not.toHaveBeenCalled();
+  await send("mouseover", 0);
+  const nav = panel()!;
+  nav.querySelector("button")!.click();
+  body.focus();
+  expect(escape()).toEqual(passed);
+  expect(panel()).toBe(nav);
+  nav.querySelector("input")!.focus();
+  expect(escape(true)).toEqual(passed);
+  expect(panel()).toBe(nav);
+  expect(escape()).toEqual(consumed);
+  expect(panel()).toBeNull();
+  await send("mouseover", 0);
+  body.focus();
+  expect(escape()).toEqual(consumed);
+  expect(panel()).toBeNull();
+  close();
+});
+
+it("shows the close button only while pinned and dismisses on click", async () => {
+  const { panel, close, send } = connected();
+  await send("mouseover", 0);
+  const pin = panel()!.querySelector("button")!;
+  const dismiss = panel()!.querySelector<HTMLButtonElement>('button[aria-label="关闭大纲"]')!;
+  expect(dismiss.hidden).toBe(true);
+  pin.click();
+  expect(dismiss.hidden).toBe(false);
+  pin.click();
+  expect(dismiss.hidden).toBe(true);
+  pin.click();
+  dismiss.click();
+  expect(panel()).toBeNull();
+  close();
+});
+
 it("keeps native mouse actions, cancels on Escape or switching and removes listeners", async () => {
   const { panel, plugin, close, send, rail, fetchSyncPost } = connected();
   await send("mouseover", 1);
