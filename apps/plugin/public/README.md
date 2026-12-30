@@ -14,8 +14,7 @@ Requires **SiYuan 3.9.0 or later**. All five tools start on. Each has its own sw
 
 1. If you downloaded `package.zip`, open **Marketplace → Downloaded → Install local package**
    in SiYuan. Select the ZIP and enable **TickT Toolkits**.
-2. On desktop, open a document with headings that takes more than one screen
-   to read. Hover over the block slider or the up/down arrows on the right
+2. On desktop, open a document. Hover over the block slider or the up/down arrows on the right
    for 300 ms to see the outline.
 3. Click a heading to jump there. The outline stays open by default so you
    can jump again. Press **Esc** to close it.
@@ -27,12 +26,12 @@ or search for a setting. The switch beside each tool’s title turns it on or of
 
 Jump between headings in the same pane. The outline centers the current
 section when it opens and highlights your position as you read. Search
-headings, fold branches or choose how many levels to show. Documents that
-fit on one screen or have no headings skip the outline.
+headings, fold branches or choose how many levels to show.
 
 - **Move the outline** by dragging its title bar, even while pinned.
   It opens beside the controls again next time.
-- **While editing**, pin the outline to keep it open. Unpin it to resume
+- **While writing**, pin the outline even in a short or blank document.
+  It updates as you add or remove headings. Unpin it to resume
   automatic closing. Press Esc or switch documents to close it immediately.
 - **While browsing**, move the pointer away from both the controls and the
   outline. It closes after 500 ms by default. This window remembers folds

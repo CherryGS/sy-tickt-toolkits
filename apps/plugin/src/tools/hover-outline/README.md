@@ -16,6 +16,10 @@ and [tool index](../../../TOOLS.md).
   inside the window for this opening, independent of pinning.
   [Panel](panel.ts) uses SiYuan's list and focused row classes for heading
   highlights. Keep [scoped styles](panel.css) for the overlay and controls.
+  Short and blank documents use the same controls. Keep watching for
+  heading edits even when the tree is empty, skipping location lookups
+  until headings appear. A pinned refresh failure hides stale entries
+  and offers a retry in place.
   The session mounts and positions the panel before requesting initial
   location. Later location changes update the highlight without scrolling.
 - [Tree operations](tree.ts) use heading levels for bulk expansion and

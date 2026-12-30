@@ -27,7 +27,7 @@
   & strong { font-weight: 600; flex: 1; white-space: nowrap; }
   & select { color: var(--muted); padding: 0 4px; font-size: 13px; }
   & option { color: var(--b3-theme-on-background); background: var(--b3-theme-background); }
-  & button:not([data-id]) {
+  & :is(header button, button[aria-expanded]) {
     flex: none; width: 26px; color: var(--muted); display: grid; place-items: center;
   }
   & :is(header button, select):hover { background: var(--hover); }
@@ -54,5 +54,7 @@
     content: "H" attr(data-level); display: inline-block; margin-inline-end: 8px;
     color: var(--muted); font-size: 11px; font-weight: 500; vertical-align: 1px;
   }
-  & p { margin: 16px auto; font-size: 13px; }
+  & p { margin: 16px 12px 6px; text-align: center; font-size: 13px; }
+  & p + button { align-self: center; padding: 0 8px; color: var(--accent); }
+  & p + button:hover { background: var(--hover); }
 }

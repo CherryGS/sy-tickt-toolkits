@@ -208,13 +208,29 @@ it("cancels superseded jumps, reports real failures and honors close on success 
   expect(session.element).toBeTruthy();
 });
 
-it("handles empty and failed reads and discards late responses after teardown", async () => {
+it("offers a retry in place after a pinned refresh fails and removes stale links", async () => {
+  const { session, target, open, reload, button } = fixture();
+  await open();
+  const panel = session.element;
+  button("header button")!.click();
+  target.read.mockRejectedValueOnce(Error());
+  reload();
+  await tick(400);
+  expect(button("[data-id]")).toBeNull();
+  const retry = button("p + button")!;
+  expect(retry.hidden).toBe(false);
+  retry.click();
+  await tick();
+  expect(retry.hidden).toBe(true);
+  expect(session.element).toBe(panel);
+  expect(button("[data-id=a]")).toBeTruthy();
+});
+
+it("handles failed initial reads and discards late responses after teardown", async () => {
   const { session, target, open, warn, reload } = fixture();
-  target.read.mockResolvedValueOnce([]).mockRejectedValueOnce(Error());
+  target.read.mockRejectedValueOnce(Error());
   await open();
   expect(session.element).toBeUndefined();
-  expect(warn).not.toHaveBeenCalled();
-  await open();
   expect(warn).toHaveBeenCalledTimes(1);
   await open();
   let resolve!: (value: Heading[]) => void;
@@ -223,7 +239,7 @@ it("handles empty and failed reads and discards late responses after teardown", 
   await tick(200);
   reload();
   await tick(400);
-  expect(target.read).toHaveBeenCalledTimes(4);
+  expect(target.read).toHaveBeenCalledTimes(3);
   session.close();
   resolve(tree);
   await open();

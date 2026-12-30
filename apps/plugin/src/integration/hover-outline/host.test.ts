@@ -95,11 +95,9 @@ it("prefers a visible caret to the first visible block, including after scrollin
   expect(fetchSyncPost).toHaveBeenCalledTimes(2);
 });
 
-it("ignores a fully loaded short document, hidden editor or detached rail", () => {
+it("accepts a fully loaded short document but rejects a detached rail", () => {
   const { editor, rail, sy } = fixture();
   editor.block.showAll = true;
-  expect(targetFor(editor, rail, sy)).toBeUndefined();
-  editor.block.showAll = false;
   expect(targetFor(editor, rail, sy)).toBeTruthy();
   rail.remove();
   expect(targetFor(editor, rail, sy)).toBeUndefined();
@@ -133,11 +131,12 @@ it("checks membership again and rejects stale ownership or cancellation before n
   expect(switchTab).not.toHaveBeenCalled();
 });
 
-it("keeps native mouse actions, cancels on Escape or switching and removes listeners", async () => {
+function connected() {
   vi.useFakeTimers();
   vi.stubGlobal("siyuan", {});
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  const { sy, rail, fetchSyncPost } = fixture();
+  const host = fixture();
+  const { sy, rail } = host;
   const plugin = { eventBus: { on: vi.fn(), off: vi.fn() } };
   const close = connectHoverOutline(plugin as unknown as SiYuan.Plugin, sy, () => ({
     delay: 0, leave: 0, width: 320, depth: 6, remember: true, locate: true, closeOnJump: false,
@@ -148,6 +147,58 @@ it("keeps native mouse actions, cancels on Escape or switching and removes liste
     expect(rail.querySelector("input")!.dispatchEvent(event)).toBe(true);
     await vi.advanceTimersByTimeAsync(5);
   };
+  return { ...host, panel, plugin, close, send };
+}
+
+it("keeps an empty pinned outline live as the first heading appears, disappears and returns", async () => {
+  const { a, b, editor, fetchSyncPost, panel, send, close } = connected();
+  editor.block.showAll = true;
+  a.setAttribute("data-type", "NodeParagraph");
+  fetchSyncPost.mockImplementation(async url => ({
+    code: 0, data: url.endsWith("getDocOutline") && a.isConnected && a.matches('[data-type="NodeHeading"]') ? outline : [],
+  }));
+  await send("mouseover", 0);
+  const nav = panel()!;
+  const pin = nav.querySelector("button")!;
+  pin.click();
+  const header = nav.querySelector("header")!;
+  header.setPointerCapture = vi.fn();
+  const pointer = { isPrimary: true, pointerId: 1 };
+  header.dispatchEvent(new PointerEvent("pointerdown", pointer));
+  header.dispatchEvent(new PointerEvent("pointermove", { ...pointer, clientX: 80, clientY: 70 }));
+  header.dispatchEvent(new PointerEvent("pointerup", pointer));
+  b.textContent = "Writing";
+  await vi.advanceTimersByTimeAsync(500);
+  expect(fetchSyncPost).toHaveBeenCalledOnce();
+  const status = nav.querySelector<HTMLElement>("[role=status]")!;
+  expect(status.textContent).toContain("暂无标题");
+  const search = nav.querySelector("input")!;
+  search.value = "missing";
+  search.dispatchEvent(new Event("input"));
+  a.setAttribute("data-type", "NodeHeading");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(status.textContent).toBe("没有匹配的标题");
+  search.value = "A";
+  search.dispatchEvent(new Event("input"));
+  expect(nav.querySelector("[data-id]")?.textContent).toBe("A & B");
+  a.remove();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(nav.querySelector("[data-id]")).toBeNull();
+  expect(status.textContent).toContain("暂无标题");
+  b.before(a);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(nav.querySelector("[data-id]")?.textContent).toBe("A & B");
+  expect(status.hidden).toBe(true);
+  expect(panel()).toBe(nav);
+  expect((nav as HTMLElement).style.left).toBe("80px");
+  expect((nav as HTMLElement).style.top).toBe("70px");
+  expect(pin.getAttribute("aria-pressed")).toBe("true");
+  expect(search.value).toBe("A");
+  close();
+});
+
+it("keeps native mouse actions, cancels on Escape or switching and removes listeners", async () => {
+  const { panel, plugin, close, send, rail, fetchSyncPost } = connected();
   await send("mouseover", 1);
   expect(fetchSyncPost).not.toHaveBeenCalled();
   await send("mouseover", 0);

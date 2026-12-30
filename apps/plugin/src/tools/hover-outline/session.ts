@@ -56,6 +56,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
   function locate(v: Visit) {
     if (!v.panel || !valid(v)) return;
     v.locating?.abort();
+    if (!v.panel.hasHeadings) return;
     v.locating = new AbortController();
     const signal = AbortSignal.any([v.life.signal, v.locating.signal]);
     void v.target.locate(signal).catch(() => "").then(id => {
@@ -104,6 +105,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
     if (remember) memory.set(v.target.root, folds);
     const panel = createPanel({
       depth, folds, jump: id => { void jump(v, id); },
+      retry: () => { void load(v); },
       pin(pinned) {
         if (!valid(v)) return;
         v.pinned = pinned;
@@ -136,13 +138,19 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
     try {
       const headings = await v.target.read(signal);
       if (signal.aborted || !valid(v)) return;
-      if (!headings.length) return dismiss();
       const panel = v.panel ?? mount(v);
+      if (!headings.length) v.jumping?.abort();
       panel.update(headings);
       place(v, panel);
       locate(v);
     } catch {
       if (signal.aborted || !valid(v)) return;
+      if (v.panel && v.pinned) {
+        v.jumping?.abort();
+        v.locating?.abort();
+        v.panel.update(null);
+        return;
+      }
       dismiss();
       warn(t("大纲读取失败，请重新悬停重试。", "Could not load the outline. Hover again to retry."));
     }

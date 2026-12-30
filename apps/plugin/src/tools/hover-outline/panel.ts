@@ -18,6 +18,7 @@ type Config = {
   folds: Map<string, boolean>;
   jump: (id: string) => void;
   pin: (pinned: boolean) => void;
+  retry: () => void;
 };
 
 const chevron = '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg>';
@@ -42,7 +43,8 @@ export function createPanel(config: Config) {
       <input type="search" placeholder="${t("搜索标题", "Search headings")}" aria-label="${t("搜索标题", "Search headings")}" autocomplete="off" spellcheck="false">
     </label>
     <ul class="b3-list b3-list--background"></ul>
-    <p role="status" hidden>${t("没有匹配的标题", "No matching headings")}</p>`;
+    <p role="status" hidden></p>
+    <button type="button" hidden>${t("重新加载大纲", "Reload outline")}</button>`;
   const style = document.createElement("style");
   style.textContent = css;
   element.prepend(style);
@@ -51,6 +53,8 @@ export function createPanel(config: Config) {
   const search = element.querySelector("input")!;
   const list = element.querySelector("ul")!;
   const empty = element.querySelector("p")!;
+  const retry = element.querySelector<HTMLButtonElement>("p + button")!;
+  retry.onclick = config.retry;
   for (let level = 1; level <= 6; level++) depth.add(new Option(t(`至 ${level} 级`, `Level ${level}`), String(level)));
 
   let headings: Heading[] = [];
@@ -119,7 +123,12 @@ export function createPanel(config: Config) {
     const fragment = document.createDocumentFragment();
     append(fragment, shown, 0);
     list.replaceChildren(fragment);
-    empty.hidden = !query || shown.length > 0;
+    empty.hidden = shown.length > 0;
+    if (!empty.hidden) {
+      empty.textContent = !retry.hidden ? t("大纲刷新失败", "Could not refresh outline")
+        : headings.length ? t("没有匹配的标题", "No matching headings")
+        : t("暂无标题，添加标题后将在这里显示。", "Headings will appear here as you add them.");
+    }
     highlight();
     if (prior) {
       const next = visible.get(prior.dataset.id!);
@@ -154,12 +163,16 @@ export function createPanel(config: Config) {
     render(query ? 0 : browsingScroll);
   };
 
-  function update(data: Heading[]) {
-    headings = data;
+  function update(data: Heading[] | null) {
+    retry.hidden = data !== null;
+    headings = data ?? [];
+    if (!headings.length) currentId = "";
     parents.clear();
     indexParents(headings, parents);
-    for (const map of [config.folds, searchFolds]) {
-      for (const id of map.keys()) if (!parents.has(id)) map.delete(id);
+    if (data) {
+      for (const map of [config.folds, searchFolds]) {
+        for (const id of map.keys()) if (!parents.has(id)) map.delete(id);
+      }
     }
     shown = query ? filterHeadings(headings, query) : headings;
     render();
@@ -181,5 +194,5 @@ export function createPanel(config: Config) {
     highlight();
   }
 
-  return { element, update, current };
+  return { element, update, current, get hasHeadings() { return headings.length > 0; } };
 }

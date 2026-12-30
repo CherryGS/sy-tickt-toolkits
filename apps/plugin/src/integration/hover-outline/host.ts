@@ -125,8 +125,7 @@ export function targetFor(editor: Protyle, rail: HTMLElement, host: Host): Outli
   const live = () => editor.block.rootID === root && editor.notebookId === notebook &&
     editor.wysiwyg?.element === body && editor.contentElement === viewport &&
     editor.model?.parent === tab && visible(viewport) && visible(rail) && visible(body);
-  if (!live() || ((!editor.block.scroll || editor.block.showAll) &&
-      viewport.scrollHeight <= viewport.clientHeight + 1)) return;
+  if (!live()) return;
   const post = host.fetchSyncPost;
   const read = async (signal: AbortSignal) => {
     const result = await post("/api/outline/getDocOutline", { id: root, notebook, preview: false }, undefined, false, bounded(signal));
