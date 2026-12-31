@@ -1,5 +1,9 @@
 # Fit table columns · 舒展列宽
 
+[Command contract](../../../../../project-doc/design/ui/table-column-width/summary.md)
+· [Sizing policy](../../../../../project-doc/design/backend/table-column-sizing/summary.md)
+· [Host integration](../../../../../project-doc/implementation/active/ui/table-column-width.md)
+
 The [adapter](../../integration/table-column-width.ts) listens only to
 `click-blockicon` while the [workspace switch](../../integration/tool-switches.ts)
 is on. One original editable NodeTable is checked again on click. No resize,
@@ -16,5 +20,5 @@ with undo. A synchronous submission error restores the original styles.
 Run `pnpm check` for [allocation](widths.test.ts),
 [menu, measurement and transaction](../../integration/table-column-width.test.ts)
 and [switch lifecycle](../../integration/tool-switches.test.ts) tests.
-Use the [desktop checks](../../../../../project-doc/implementation/active/ui/table-column-width.md)
+Use the [desktop checks](../../../../../project-doc/design/ui/table-column-width/probes/desktop.md)
 for real layout, persistence and undo. The DOM tests mock browser measurements.
