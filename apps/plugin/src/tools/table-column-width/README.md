@@ -2,7 +2,7 @@
 
 [Command contract](../../../../../project-doc/design/ui/table-column-width/summary.md)
 · [Sizing policy](../../../../../project-doc/design/backend/table-column-sizing/summary.md)
-· [Host integration](../../../../../project-doc/implementation/active/ui/table-column-width.md)
+· [Host integration](../../../../../project-doc/design/ui/table-column-width/topics/host-integration.md)
 
 The [adapter](../../integration/table-column-width.ts) listens only to
 `click-blockicon` while the [workspace switch](../../integration/tool-switches.ts)

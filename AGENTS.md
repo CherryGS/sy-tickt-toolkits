@@ -1,5 +1,8 @@
 ## Routed rules
 
+- Use `designing-project` for project intent, requirements, feasibility and
+  design decisions, including architecture and technical choices. Start when
+  a feature or behavior change is proposed, even in a small coding request.
 - Read `rules/implementation.md` before changing production code, tests, manifests,
   dependencies, generated layout, or source ownership.
 
@@ -14,6 +17,8 @@
 ## Project authority
 
 - Read `project-doc/INTENT.md` for the confirmed purpose and scope.
-- Look in `project-doc/design/` for logical design contracts and
-  `project-doc/implementation/` for implementation discussions and decisions.
+- Find the owning cluster in `project-doc/design/<category>/CLUSTERS.md`.
+  Read its converged `summary.md` and sources for the contract. Keep technical
+  decisions and their rationale in the owner's `working.md` or linked `topics/`,
+  and experimental evidence in `probes/`.
 - Verify actual behavior against code, tests, manifests, and generated artifacts.

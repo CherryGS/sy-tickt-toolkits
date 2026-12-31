@@ -39,7 +39,7 @@ It owns the desktop Setting, fresh reads, save ordering and adapter lifetimes.
   dependencies, user data and past results intact.
 
 See the [maintenance contract](../../project-doc/design/backend/toolkit-architecture/summary.md)
-and [directory decision](../../project-doc/implementation/adr/plugin-tool-directories.md).
+and [directory decision](../../project-doc/design/backend/toolkit-architecture/topics/plugin-tool-directories.md).
 
 ## Package artwork and help
 
