@@ -1,10 +1,16 @@
 # TickT Toolkits
 
-Keep a project plan open with **Ctrl+S** while you browse reference notes.
-Jump through a long document by heading, organize tags by code, preview
-links and move related blocks into one place.
+TickT Toolkits adds six tools for reading and organizing notes in
+**SiYuan 3.9.0 or later**. All six start on. You can turn each one off separately.
 
-Requires **SiYuan 3.9.0 or later**. All six tools start on. Each has its own switch.
+## Features
+
+- **Hover outline** — On desktop, hover to search headings, jump between sections or fold branches. Drag or pin the panel as you read.
+- **Keep tab open** — Enable **Open in the current tab** on desktop, then press **Ctrl+S** (**⌘S** on macOS) to keep a document open without editing it or pinning the tab.
+- **Coded tags** — Use automatic sorting to group tags by code without renaming them. Expand or collapse the tree one level at a time.
+- **Link previews** — Hover over a link to see Bilibili video details or a public GitHub repository summary without leaving your note.
+- **Block move** — After a local check on Windows desktop, mark nonadjacent blocks and move them together to a specific spot in another document.
+- **Fit table columns** — Size a text table’s columns to their contents in one step. Short columns get even spacing and longer ones share the remaining width.
 
 > **Link previews contact external services.** Hovering over a link can send
 > a video ID to Bilibili or a repository owner and name to GitHub. In
