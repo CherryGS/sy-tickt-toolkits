@@ -3,6 +3,7 @@ import { t } from "../../locale";
 export const tools = {
   tags: "coded-tag-display",
   links: "link-hover-card", keep: "keep-tab", move: "marked-block-move", outline: "hover-outline",
+  columns: "table-column-width",
 } as const;
 export type Tool = keyof typeof tools;
 export type Page = Tool | "general";
@@ -14,6 +15,7 @@ export const titles = {
   keep: t("保留页签", "Keep tab open"),
   move: t("块移动", "Block move"),
   outline: t("悬浮大纲", "Hover outline"),
+  columns: t("舒展列宽", "Fit table columns"),
 };
 
 export const defaults = {
@@ -21,6 +23,7 @@ export const defaults = {
   links: { bili: true, git: true, trigger: "hover" as "hover" | "ctrl" | "alt", delay: 350, leave: 220, cover: true, ttl: 10 },
   outline: { delay: 300, leave: 500, width: 320, depth: 6, remember: true, locate: true, closeOnJump: false },
   keep: {},
+  columns: {},
   move: { mark: true, color: "#e69a26", alpha: 14, confirm: "none" as "none" | "cross" | "always", toast: true },
 };
 export type Options = typeof defaults;
@@ -64,6 +67,7 @@ export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
     },
   },
   keep: {},
+  columns: {},
   outline: {
     delay: {
       title: t("悬停多久后显示", "Hover delay"),

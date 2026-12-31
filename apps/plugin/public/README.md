@@ -4,7 +4,7 @@ Keep a project plan open with **Ctrl+S** while you browse reference notes.
 Jump through a long document by heading, organize tags by code, preview
 links and move related blocks into one place.
 
-Requires **SiYuan 3.9.0 or later**. All five tools start on. Each has its own switch.
+Requires **SiYuan 3.9.0 or later**. All six tools start on. Each has its own switch.
 
 > **Link previews contact external services.** Hovering over a link can send
 > a video ID to Bilibili or a repository owner and name to GitHub. In
@@ -159,6 +159,21 @@ You can adjust highlight color and opacity, hide the highlight or mute
 success messages. Warnings still appear. Switching off block moves clears
 the mark and stops a running check. A completed pass stays valid for the
 matching environment.
+
+## Fit table columns
+
+Click the block icon beside one editable table and choose **Plugin → Fit table columns**.
+The tool measures headers and body text. Short columns get an even gap where
+possible. Longer ones share the remaining space according to their contents.
+Scroll horizontally if the table still needs more room.
+
+SiYuan saves the widths in the document. Use **Undo** to restore the previous
+widths. Editing, resizing or reopening the document leaves the widths alone.
+Run the command again whenever you want to recalculate them.
+
+The command is available for fully loaded text tables. It skips databases,
+embedded views, merged cells, tables containing images or complex blocks,
+and tables set to fit the available width.
 
 ## Settings and sync
 

@@ -3,6 +3,7 @@ import { icon } from "./art";
 import { fields, pages, titles, tools, type Field, type Page, type Tool } from "./options";
 
 export const keywords: Record<Page, string> = {
+  columns: t("表格 表头 宽度 块浮标", "table header width gutter"),
   general: t("工作区 同步 功能状态", "workspace sync tool status"),
   tags: t("层级 聚合 展开 折叠", "hierarchy grouping expand collapse"),
   links: t("网站 B站 Bilibili GitHub 仓库 悬停 延迟 弹出 缓存 封面", "website Bilibili GitHub repository hover delay popup cache cover"),
@@ -40,6 +41,13 @@ function field(page: Tool, key: string, spec: Field) {
 }
 
 function panel(page: Tool) {
+  const columns = page === "columns" ? `<div class="tt-note">
+    <b>${t("按内容调整当前表格", "Size one table to its contents")}</b>
+    <p>${t("点击普通表格的块浮标，选择「插件 → 舒展列宽」。短列留出空白，长列按内容分配剩余空间。",
+      "Open the table’s block menu and choose Plugin → Fit table columns. Short columns get extra room and longer ones share the remaining space.")}</p>
+    <p>${t("列宽会保存到文档中，可用思源撤销。编辑内容或缩放窗口后，需要时可再次执行。",
+      "SiYuan saves the widths in the document. Use Undo to restore them or run again after editing or resizing.")}</p>
+  </div>` : "";
   const preview = page === "tags" ? `<h2>${t("层级预览", "Hierarchy preview")}</h2><div class="tt-note tt-tree"></div>` : "";
   const detail = page === "move" ? '<div class="tt-detail config-item"></div>' : "";
   const shortcut = page === "keep" ? `<div class="tt-note">
@@ -56,7 +64,7 @@ function panel(page: Tool) {
     </label></header>
     <div class="tt-pane">
       <div class="tt-off tt-note"></div>
-      <div class="tt-fields">${detail}${shortcut}
+      <div class="tt-fields">${detail}${shortcut}${columns}
         ${Object.entries<Field>(fields[page]).map(([key, spec]) => field(page, key, spec)).join("")}
         ${preview}
       </div>

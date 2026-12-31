@@ -4,6 +4,7 @@ import { connectCodedTags } from "./coded-tag-display";
 import { connectLinkHoverCard } from "./link-hover-card";
 import { connectHoverOutline } from "./hover-outline";
 import { connectKeepTab } from "./keep-tab";
+import { connectTableColumns } from "./table-column-width";
 import { connectBlockMove } from "./marked-block";
 import { defaults, edit, pages, resolveOptions, titles, tools, type Change, type Choices, type Tool } from "./settings/options";
 import { settingsView } from "./settings/view";
@@ -23,7 +24,7 @@ async function read(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   }
   // Default newer switches in memory. Stored values take precedence.
   if (data && typeof data === "object" && !Array.isArray(data)) {
-    return { [tools.outline]: true, [tools.keep]: true, ...data } as Choices;
+    return { [tools.outline]: true, [tools.keep]: true, [tools.columns]: true, ...data } as Choices;
   }
   throw Error("Invalid tool settings");
 }
@@ -88,6 +89,7 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     links: connection(() => connectLinkHoverCard(plugin, sy.fetchSyncPost, () => options.links)),
     outline: connection(() => connectHoverOutline(plugin, sy, () => options.outline)),
     keep: connectKeepTab(plugin, sy),
+    columns: connection(() => connectTableColumns(plugin, sy)),
     move(enabled: boolean, changed: boolean) {
       moves?.enable(enabled);
       if (enabled && changed) moves?.refresh?.();

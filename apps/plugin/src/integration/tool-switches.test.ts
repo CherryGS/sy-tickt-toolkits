@@ -13,6 +13,7 @@ vi.mock("./link-hover-card", () => ({ connectLinkHoverCard: vi.fn(() => vi.fn())
 const defaults = {
   "coded-tag-display": true,
   "link-hover-card": true, "keep-tab": true, "marked-block-move": true, "hover-outline": true,
+  "table-column-width": true,
 };
 const missing = { code: 404, msg: "missing", data: null };
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -49,7 +50,8 @@ function fixture(mobile = false, connect = connectTools) {
   }
   const addCommand = vi.fn<(command: SiYuan.ICommand) => void>();
   const getActiveTab = vi.fn();
-  const plugin = { name: "test", addCommand, setting: undefined as Setting | undefined, saveData };
+  const plugin = { name: "test", addCommand, setting: undefined as Setting | undefined, saveData,
+    eventBus: { on: vi.fn(), off: vi.fn() } };
   const showMessage = vi.fn();
   let confirm = () => {};
   const tools = connect(plugin as unknown as SiYuan.Plugin, {
@@ -120,6 +122,24 @@ it("saves one fresh choice and serializes delivery behind it", async () => {
   await tick();
   expect(f.input("keep-tab").checked).toBe(true);
   expect(f.saveData).toHaveBeenCalledTimes(2);
+  f.tools.close();
+});
+
+it("defaults column sizing on for older settings and removes the menu listener when off", async () => {
+  const f = fixture();
+  const old: Partial<typeof defaults> = { ...defaults };
+  delete old["table-column-width"];
+  f.state.choices = old;
+  await f.open();
+  await f.tools.refresh();
+  go("columns");
+  expect(find(".tt-reset").hidden).toBe(true);
+  expect(f.plugin.eventBus.on).toHaveBeenCalledOnce();
+  expect(f.input("table-column-width").checked).toBe(true);
+  f.input("table-column-width").click();
+  await tick();
+  expect(f.state.choices).toEqual({ ...defaults, "table-column-width": false });
+  expect(f.plugin.eventBus.off).toHaveBeenCalledWith("click-blockicon", f.plugin.eventBus.on.mock.calls[0]![1]);
   f.tools.close();
 });
 
@@ -253,8 +273,8 @@ it("searches, previews without writing, and preserves synced and retired fields 
   };
   f.state.choices = previous;
   await f.open();
-  expect(document.querySelectorAll(".tt-grid button")).toHaveLength(5);
-  expect(find(".tt-pane h2 small").textContent).toContain("5 / 5");
+  expect(document.querySelectorAll(".tt-grid button")).toHaveLength(6);
+  expect(find(".tt-pane h2 small").textContent).toContain("6 / 6");
   const search = find<HTMLInputElement>('input[type="search"]');
   search.value = "透明度";
   search.dispatchEvent(new Event("input"));
@@ -277,7 +297,7 @@ it("searches, previews without writing, and preserves synced and retired fields 
   expect(key("ttl").value).toBe("5");
   expect(find("nav [aria-current]").dataset.page).toBe("move");
   expect(find('nav [data-page=tags] small').textContent).toBe("已关闭");
-  expect(find(".tt-pane h2 small").textContent).toContain("4 / 5");
+  expect(find(".tt-pane h2 small").textContent).toContain("5 / 6");
   expect(connectLinkHoverCard).toHaveBeenCalledOnce();
   expect(vi.mocked(connectLinkHoverCard).mock.calls[0]![2]!().ttl).toBe(5);
   f.tools.close();

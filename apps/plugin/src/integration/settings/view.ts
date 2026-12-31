@@ -65,7 +65,7 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
   select.onchange = () => go(select.value as Page);
 
   function footer(status = "") {
-    reset.hidden = page === "general" || page === "keep" || !stored?.[tools[page]];
+    reset.hidden = page === "general" || !Object.keys(defaults[page]).length || !stored?.[tools[page]];
     reset.disabled = locked;
     reset.querySelector("span")!.textContent = t("恢复此页默认设置", "Reset this page");
     message.textContent = status || (page === "move" ? t("偏好自动同步，验证结果仅本机有效。", "Preferences sync automatically. Verification is local.") :
@@ -86,7 +86,7 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
   }
   reset.onclick = () => {
     const id = page;
-    if (id === "general" || id === "keep" || locked || !stored?.[tools[id]]) return;
+    if (id === "general" || !Object.keys(defaults[id]).length || locked || !stored?.[tools[id]]) return;
     const kept = id === "move" ? t("和兼容性验证记录", " and compatibility verification results") : "";
     const note = t(`仅恢复「${titles[id]}」的偏好，保留功能开关${kept}。`,
       `Reset only the preferences for ${titles[id]}. Keep the switch setting${kept}.`);
@@ -135,7 +135,8 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
       get(`.tt-grid [data-page="${id}"] span`).textContent = state + "  ›";
       const off = panel(id).querySelector<HTMLElement>(".tt-off")!;
       off.hidden = enabled;
-      off.textContent = !data ? status : id === "keep" ?
+      off.textContent = !data ? status : id === "columns" ?
+        t("菜单项已停用，已保存的列宽不变。", "The menu item is off. Saved widths stay in place.") : id === "keep" ?
         t("快捷键已停用，已保留的页签不受影响。", "The shortcut is off. Tabs you kept stay open.") :
         t(`${titles[id]}已关闭，偏好已保留。打开右上角的开关可继续调整。`,
         `You’ve turned off ${titles[id]}. Your preferences are saved. Use the switch at the top right to edit them.`) +

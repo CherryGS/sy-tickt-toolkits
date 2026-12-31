@@ -11,6 +11,7 @@ note for its design, code, data and checks.
 | Tab, preview, keep open, Ctrl+S, Cmd+S, 页签, 标签页, 窗口, 编辑过, 替换 | Keep the active preview document open | [keep-tab](src/tools/keep-tab/README.md) |
 | Gutter, move, drag, references, compatibility, attribute view, nested lists, 数据库, 列表, 块移动, 标记为移动源, 追加到移动源, 从移动源移除, 取消标记 | Verify the Windows desktop and move marked blocks before or after a target | [marked-block-move](src/tools/marked-block-move/README.md) |
 | Outline, headings, slider, navigation, pin, drag, 大纲, 标题, 悬浮, 分屏, 滑条, 固定, 拖动 | Navigate headings in the hovered desktop editor | [hover-outline](src/tools/hover-outline/README.md) |
+| Table, column width, gutter, fit, 表格, 舒展列宽, 块浮标, 留白 | Save content-based column widths once for an editable table | [table-column-width](src/tools/table-column-width/README.md) |
 
 [Plugin lifecycle](src/index.ts) → [workspace switches](src/integration/tool-switches.ts)
 → host adapters in `src/integration/` → public entries in `src/tools/<id>/`.

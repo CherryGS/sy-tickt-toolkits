@@ -4,7 +4,7 @@
 
 [中文使用说明](apps/plugin/public/README_zh_CN.md) · [English guide](apps/plugin/public/README.md) · [Releases](https://github.com/CherryGS/sy-tickt-toolkits/releases)
 
-TickT Toolkits adds five tools to SiYuan 3.9.0 or later. Keep a project
+TickT Toolkits adds six tools to SiYuan 3.9.0 or later. Keep a project
 plan open while you browse reference notes, jump to a heading and move
 related blocks into the plan. Each tool has its own switch.
 
@@ -17,6 +17,7 @@ related blocks into the plan. Each tool has its own switch.
 | [Group coded tags](apps/plugin/public/README.md#coded-tags) | See `C1 - Programming` under `C - Computing` without renaming either tag. | Desktop and mobile, with automatic sorting |
 | [Preview links](apps/plugin/public/README.md#link-previews) | Hover over a Bilibili video or GitHub repository link to read its details. | Text links in the editor and preview |
 | [Move blocks](apps/plugin/public/README.md#block-move) | Mark blocks in one note and place them before or after a block in another. | Windows desktop after a local compatibility check |
+| [Fit table columns](apps/plugin/public/README.md#fit-table-columns) | Use the block menu to size columns to their contents once. | Editable text tables |
 
 > [!NOTE]
 > Link previews are on by default. Hovering can send the video ID or
@@ -41,7 +42,7 @@ open, and the shortcut leaves its contents and undo history untouched.
 
 ## Settings and limits
 
-Open **TickT Toolkits → General** in desktop plugin settings. All five
+Open **TickT Toolkits → General** in desktop plugin settings. All six
 switches start on. SiYuan syncs your choices with workspace plugin data.
 Turning a tool off keeps its preferences and completed changes.
 
