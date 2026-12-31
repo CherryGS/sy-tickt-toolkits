@@ -1,7 +1,7 @@
 # Move marked blocks
 
-See the [move contract](../../../../../project-doc/design/standard/marked-block-move/summary.md)
-and [interaction contract](../../../../../project-doc/design/webui/marked-block-actions/summary.md).
+See the [move contract](../../../../../project-doc/design/backend/marked-block-move/summary.md)
+and [interaction contract](../../../../../project-doc/design/ui/marked-block-actions/summary.md).
 The tool accepts top-level paragraphs and headings in document order,
 whole database blocks, ordinary lists and sublists, and item selections
 across parents and depths. A folded heading carries its section.
@@ -58,7 +58,7 @@ ambiguous selections are excluded.
   Package both JavaScript entries and assets together. No verifier plugin
   is installed in the user's workspace.
 
-Run `pnpm check` and the [Windows interaction checks](../../../../../project-doc/design/webui/marked-block-actions/probes/host.md#pending-interaction-checks)
+Run `pnpm check` and the [Windows interaction checks](../../../../../project-doc/design/ui/marked-block-actions/probes/host.md#pending-interaction-checks)
 in a disposable desktop. Check the actual build, startup without a kernel
 launch by this tool, the native menus, fresh and interrupted verification,
 cleanup and restart. An unrecognized link or locked file can leave a

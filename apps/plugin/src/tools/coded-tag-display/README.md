@@ -1,7 +1,7 @@
 # Coded tag display
 
-[Contract](../../../../../project-doc/design/webui/coded-tag-display/summary.md)
-· [Host evidence and live checks](../../../../../project-doc/design/webui/coded-tag-display/probes/panel.md)
+[Contract](../../../../../project-doc/design/ui/coded-tag-display/summary.md)
+· [Host evidence and live checks](../../../../../project-doc/design/ui/coded-tag-display/probes/panel.md)
 · [Maintenance index](../../../TOOLS.md)
 
 The [workspace switch](../../integration/tool-switches.ts) waits for layout

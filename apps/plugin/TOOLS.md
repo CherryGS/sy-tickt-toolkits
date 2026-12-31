@@ -22,7 +22,7 @@ adapter renders it. Keep page IDs, option values and storage keys stable
 across languages. Leave user content and host diagnostics in their original language.
 
 For settings, activation, sync, 工具开关 or 工作空间同步, see the
-[switch contract](../../project-doc/design/webui/tool-switches/summary.md)
+[switch contract](../../project-doc/design/ui/tool-switches/summary.md)
 and [integration tests](src/integration/tool-switches.test.ts). The integration
 maps tool IDs to booleans in `tool-switches.json` in workspace plugin data.
 The optional `options` object groups preferences by page. See
@@ -38,7 +38,7 @@ It owns the desktop Setting, fresh reads, save ordering and adapter lifetimes.
 - **Remove** those connections and files together. Keep other consumers'
   dependencies, user data and past results intact.
 
-See the [maintenance contract](../../project-doc/design/standard/toolkit-architecture/summary.md)
+See the [maintenance contract](../../project-doc/design/backend/toolkit-architecture/summary.md)
 and [directory decision](../../project-doc/implementation/adr/plugin-tool-directories.md).
 
 ## Package artwork and help

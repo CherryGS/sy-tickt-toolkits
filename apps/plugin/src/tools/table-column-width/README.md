@@ -16,5 +16,5 @@ with undo. A synchronous submission error restores the original styles.
 Run `pnpm check` for [allocation](widths.test.ts),
 [menu, measurement and transaction](../../integration/table-column-width.test.ts)
 and [switch lifecycle](../../integration/tool-switches.test.ts) tests.
-Use the [desktop checks](../../../../../project-doc/implementation/active/webui/table-column-width.md)
+Use the [desktop checks](../../../../../project-doc/implementation/active/ui/table-column-width.md)
 for real layout, persistence and undo. The DOM tests mock browser measurements.

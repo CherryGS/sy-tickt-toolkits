@@ -2,7 +2,7 @@
 
 Use the desktop editor's native block slider or arrows to browse and jump
 to headings in that editor. The panel overlays text without changing the
-note or dock. Start with the [interaction contract](../../../../../project-doc/design/webui/hover-outline/summary.md)
+note or dock. Start with the [interaction contract](../../../../../project-doc/design/ui/hover-outline/summary.md)
 and [tool index](../../../TOOLS.md).
 
 - [Workspace switches](../../integration/tool-switches.ts) connect the

@@ -1,6 +1,6 @@
 # Keep a document tab open
 
-[Contract](../../../../../project-doc/design/webui/keep-tab/summary.md)
+[Contract](../../../../../project-doc/design/ui/keep-tab/summary.md)
 · [Maintenance index](../../../TOOLS.md)
 
 The [adapter](../../integration/keep-tab.ts) registers one SiYuan command

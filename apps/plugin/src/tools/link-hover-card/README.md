@@ -1,8 +1,8 @@
 # Link hover card
 
 This tool shows the note's own link details alongside verified public
-Bilibili or GitHub information. Start with the [reading interaction](../../../../../project-doc/design/webui/link-hover-card/summary.md)
-and [site rules](../../../../../project-doc/design/standard/link-preview-data/summary.md).
+Bilibili or GitHub information. Start with the [reading interaction](../../../../../project-doc/design/ui/link-hover-card/summary.md)
+and [site rules](../../../../../project-doc/design/backend/link-preview-data/summary.md).
 
 - [Workspace switch](../../integration/tool-switches.ts) → [SiYuan adapter](../../integration/link-hover-card.ts)
   → [public entry](index.ts). SiYuan 3.9.0 uses inline marks in the editable
@@ -26,6 +26,6 @@ and [site rules](../../../../../project-doc/design/standard/link-preview-data/su
 
 Run `pnpm --dir apps/plugin test link-hover-card` for [sites](sites.test.ts),
 [lookup](lookup.test.ts) and [host interaction](../../integration/link-hover-card.test.ts).
-Run `pnpm check`, then check [host behavior](../../../../../project-doc/design/webui/link-hover-card/probes/host.md)
-and [public responses](../../../../../project-doc/design/standard/link-preview-data/probes/sites.md)
+Run `pnpm check`, then check [host behavior](../../../../../project-doc/design/ui/link-hover-card/probes/host.md)
+and [public responses](../../../../../project-doc/design/backend/link-preview-data/probes/sites.md)
 in a disposable workspace. See the [tool index](../../../TOOLS.md) for removal.
