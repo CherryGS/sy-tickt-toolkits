@@ -4,8 +4,9 @@
 · [Sizing policy](../../../../../project-doc/design/backend/table-column-sizing/summary.md)
 · [Host integration](../../../../../project-doc/design/ui/table-column-width/topics/host-integration.md)
 
-The [adapter](../../integration/table-column-width.ts) listens only to
-`click-blockicon` while the [workspace switch](../../integration/tool-switches.ts)
+The [adapter](../../integration/table-column-width.ts) contributes to the
+[shared block menu](../../integration/block-menu.ts) under **Plugin → TickT Toolkits**
+while the [workspace switch](../../integration/tool-switches.ts)
 is on. One original editable NodeTable is checked again on click. No resize,
 edit or document listener recalculates widths. Disabling retires open menu items.
 

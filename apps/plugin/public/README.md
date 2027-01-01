@@ -52,7 +52,7 @@ headings, fold branches or choose how many levels to show.
 ## Page bookmarks
 
 In an editable desktop document, click a single block’s gutter icon. Under
-**Plugin**, choose **Add page bookmark** or **Add named page bookmark…**.
+**Plugin → TickT Toolkits**, choose **Add page bookmark** or **Add named page bookmark…**.
 A small bookmark appears beside the block. Use the same menu to rename
 or remove it. Clear the name to show the first 12 characters of the current
 text, with an ellipsis only when there’s more.
@@ -156,12 +156,12 @@ Each computer needs its own successful check after a SiYuan version change.
 ### Move several blocks to another document
 
 1. Select blocks in one document. Open the block menu and choose
-   **Plugin → Block move → Mark for moving**. Ctrl-select to include
+   **Plugin → TickT Toolkits → Block move → Mark for moving**. Ctrl-select to include
    nonadjacent blocks.
 2. **Check the amber highlights.** Marks leave the note unchanged. A folded
    heading carries its hidden section and a list item carries its children.
 3. Open the destination document in the same window. In the target block’s
-   **Plugin → Block move** menu, choose **Move before this block** or
+   **Plugin → TickT Toolkits → Block move** menu, choose **Move before this block** or
    **Move after this block**. The blocks retain their original order.
    For a folded heading, **Move after folded section** places the blocks
    after its hidden contents.
@@ -193,7 +193,7 @@ matching environment.
 
 ## Fit table columns
 
-Click the block icon beside one editable table and choose **Plugin → Fit table columns**.
+Click the block icon beside one editable table and choose **Plugin → TickT Toolkits → Fit table columns**.
 The tool measures headers and body text. Short columns get an even gap where
 possible. Longer ones share the remaining space according to their contents.
 Scroll horizontally if the table still needs more room.

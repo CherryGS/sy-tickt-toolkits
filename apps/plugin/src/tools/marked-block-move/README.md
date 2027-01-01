@@ -15,8 +15,8 @@ ambiguous selections are excluded.
 - The [adapter](../../integration/marked-block/index.ts) mounts compatibility
   verification in the block move settings page. The native block menu can
   open that page directly. The adapter groups editing commands under
-  **插件 → 块移动** with `iconMove` and keeps verification and busy entries
-  at the plugin level. It also binds SiYuan confirmation and
+  **插件 → TickT Toolkits → 块移动** with `iconMove`. Verification and busy
+  entries replace the move submenu inside the [shared menu](../../integration/block-menu.ts). It also binds SiYuan confirmation and
   toasts. A temporary screen stylesheet highlights selected IDs in editor
   tabs without adding attributes to serialized block HTML. Call `refresh()`
   on a preference change to repaint or hide the highlight while retaining

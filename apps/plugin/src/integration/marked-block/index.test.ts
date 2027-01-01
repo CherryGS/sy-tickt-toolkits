@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import type * as SiYuan from "siyuan";
+import { blockMenu } from "../block-menu";
 import { connectBlockMove } from "./index";
 import { runDesktop } from "./runtime";
 import { capture, place, type Mark, type MoveOptions } from "../../tools/marked-block-move";
@@ -40,7 +41,7 @@ function setup(create = connectBlockMove) {
     return row;
   }
   return { items, config, plugin, open, connect: (options?: () => MoveOptions, settings?: () => void) =>
-    create(plugin as unknown as SiYuan.Plugin, sy as unknown as typeof SiYuan, options, settings) };
+    create(plugin as unknown as SiYuan.Plugin, sy as unknown as typeof SiYuan, blockMenu(plugin as unknown as SiYuan.Plugin), options, settings) };
 }
 
 afterEach(() => {
@@ -113,7 +114,8 @@ it.runIf(process.platform === "win32")("opens the move page, repaints a live mar
     const items: MenuItem[] = [];
     const menu = { addItem: (item: typeof items[number]) => items.push(item) };
     f.plugin.eventBus.on.mock.calls[0]![1]({ detail: { menu, protyle, blockElements: [candidate] } });
-    return items;
+    expect(items).toMatchObject([{ label: "TickT Toolkits", icon: "iconLayoutGrid", type: "submenu" }]);
+    return items[0]!.submenu!;
   }
   function commands(candidate = block) {
     const items = menu(candidate);

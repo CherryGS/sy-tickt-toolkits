@@ -1,4 +1,5 @@
 import type * as SiYuan from "siyuan";
+import { blockMenu } from "./block-menu";
 import { t } from "../locale";
 import { connectCodedTags } from "./coded-tag-display";
 import { connectLinkHoverCard } from "./link-hover-card";
@@ -78,7 +79,8 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     });
   }
 
-  const moves = connectBlockMove(plugin, sy, () => options.move, () => {
+  const menu = blockMenu(plugin);
+  const moves = connectBlockMove(plugin, sy, menu, () => options.move, () => {
     if (view?.root.isConnected) view.go("move");
     else {
       jumpToMove = true;
@@ -90,8 +92,8 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     links: connection(() => connectLinkHoverCard(plugin, sy.fetchSyncPost, () => options.links)),
     outline: connection(() => connectHoverOutline(plugin, sy, () => options.outline, () => !!choices?.[tools.bookmarks])),
     keep: connectKeepTab(plugin, sy),
-    columns: connection(() => connectTableColumns(plugin, sy)),
-    bookmarks: connectPageBookmarks(plugin, sy),
+    columns: connection(() => connectTableColumns(plugin, sy, menu)),
+    bookmarks: connectPageBookmarks(plugin, sy, menu),
     move(enabled: boolean, changed: boolean) {
       moves?.enable(enabled);
       if (enabled && changed) moves?.refresh?.();

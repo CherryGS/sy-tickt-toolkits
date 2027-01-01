@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import type * as SiYuan from "siyuan";
+import { blockMenu } from "./block-menu";
 import { connectTableColumns } from "./table-column-width";
 
 afterEach(() => {
@@ -41,11 +42,12 @@ function fixture(wrapperWidth = 500) {
   const bus = new EventTarget();
   const eventBus = { on: bus.addEventListener.bind(bus), off: bus.removeEventListener.bind(bus) };
   const showMessage = vi.fn();
-  const stop = connectTableColumns({ eventBus } as unknown as SiYuan.Plugin, { showMessage } as unknown as typeof SiYuan);
+  const plugin = { eventBus } as unknown as SiYuan.Plugin;
+  const stop = connectTableColumns(plugin, { showMessage } as unknown as typeof SiYuan, blockMenu(plugin));
   function menu(blockElements = [block], event = "click-blockicon") {
-    const addItem = vi.fn<(item: { label: string; click(): void }) => void>();
+    const addItem = vi.fn<(item: { submenu: { label: string; click(): void }[] }) => void>();
     bus.dispatchEvent(new CustomEvent(event, { detail: { blockElements, protyle, menu: { addItem } } }));
-    return addItem.mock.calls[0]?.[0];
+    return addItem.mock.calls[0]?.[0].submenu[0];
   }
   return { menu, block, table, protyle, transaction, config, stop, showMessage, measure };
 }

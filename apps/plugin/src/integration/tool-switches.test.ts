@@ -125,7 +125,53 @@ it("saves one fresh choice and serializes delivery behind it", async () => {
   f.tools.close();
 });
 
-it("defaults column sizing on for older settings and removes the menu listener when off", async () => {
+it("merges live bookmark and table actions in fixed order and drops empty groups on shutdown", async () => {
+  const f = fixture();
+  await f.tools.refresh();
+  document.body.innerHTML = `<div data-type="wnd"><div class="protyle-wysiwyg">
+    <div data-type="NodeTable" data-node-id="20261221000000-abcdefg">
+      <div><table contenteditable="true"><colgroup><col></colgroup>
+        <tbody><tr><td>Text</td></tr></tbody></table></div>
+    </div>
+  </div></div>`;
+  const body = document.querySelector<HTMLElement>(".protyle-wysiwyg")!;
+  const block = body.firstElementChild!;
+  const transaction = vi.fn();
+  const protyle = {
+    element: body.parentElement, wysiwyg: { element: body }, options: {}, block: { rootID: "20261221000000-0000001" },
+    model: { parent: { headElement: Object.assign(document.createElement("li"), { className: "item--focus" }) } },
+    getInstance: () => ({ protyle, transaction }),
+  };
+  expect(f.plugin.eventBus.on).toHaveBeenCalledOnce();
+  const [event, open] = f.plugin.eventBus.on.mock.calls[0]!;
+  expect(event).toBe("click-blockicon");
+  function group(blockElements = [block]) {
+    const addItem = vi.fn();
+    open({ detail: { protyle, blockElements, menu: { addItem } } });
+    if (!addItem.mock.calls.length) return [];
+    expect(addItem).toHaveBeenCalledOnce();
+    const entry = addItem.mock.calls[0]![0];
+    expect(entry).toMatchObject({ label: "TickT Toolkits", type: "submenu", icon: "iconLayoutGrid" });
+    return entry.submenu.map((item: { label: string }) => item.label);
+  }
+  expect(group()).toEqual(["添加页内书签", "添加命名书签…", "舒展列宽"]);
+  expect(group([block, block])).toEqual([]);
+  expect(transaction).not.toHaveBeenCalled();
+  f.state.choices = { ...defaults, "page-bookmarks": false };
+  await f.tools.refresh();
+  expect(group()).toEqual(["舒展列宽"]);
+  block.setAttribute("custom-tickt-bookmark", "1");
+  f.state.choices = defaults;
+  await f.tools.refresh();
+  await f.tools.refresh();
+  expect(group()).toEqual(["重命名页内书签…", "移除页内书签", "舒展列宽"]);
+  expect(f.plugin.eventBus.on).toHaveBeenCalledOnce();
+  f.tools.close();
+  expect(f.plugin.eventBus.off).toHaveBeenCalledWith(event, open);
+  expect(group()).toEqual([]);
+});
+
+it("defaults column sizing on for older settings and shares the block menu listener", async () => {
   const f = fixture();
   const old: Partial<typeof defaults> = { ...defaults };
   delete old["table-column-width"];
@@ -134,13 +180,14 @@ it("defaults column sizing on for older settings and removes the menu listener w
   await f.tools.refresh();
   go("columns");
   expect(find(".tt-reset").hidden).toBe(true);
-  expect(f.plugin.eventBus.on).toHaveBeenCalledTimes(2);
+  expect(f.plugin.eventBus.on).toHaveBeenCalledOnce();
   expect(f.input("table-column-width").checked).toBe(true);
   f.input("table-column-width").click();
   await tick();
   expect(f.state.choices).toEqual({ ...defaults, "table-column-width": false });
-  expect(f.plugin.eventBus.off).toHaveBeenCalledWith("click-blockicon", f.plugin.eventBus.on.mock.calls[0]![1]);
+  expect(f.plugin.eventBus.off).not.toHaveBeenCalled();
   f.tools.close();
+  expect(f.plugin.eventBus.off).toHaveBeenCalledWith("click-blockicon", f.plugin.eventBus.on.mock.calls[0]![1]);
 });
 
 it("defaults keep-tab on for existing users and gates one native command across sync and unload", async () => {
@@ -420,7 +467,7 @@ it("defaults page bookmarks on and retires the marker and menu without disconnec
   await tick();
   expect(f.state.choices).toEqual({ ...defaults, "page-bookmarks": false });
   expect(marker()).toBe(false);
-  expect(f.plugin.eventBus.off).toHaveBeenCalledWith("click-blockicon", f.plugin.eventBus.on.mock.calls[1]![1]);
+  expect(f.plugin.eventBus.off).not.toHaveBeenCalled();
   expect(connectHoverOutline).toHaveBeenCalledOnce();
   expect(vi.mocked(connectHoverOutline).mock.results[0]!.value).not.toHaveBeenCalled();
   f.tools.close();

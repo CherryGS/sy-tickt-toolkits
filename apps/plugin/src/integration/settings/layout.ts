@@ -44,8 +44,8 @@ function field(page: Tool, key: string, spec: Field) {
 function panel(page: Tool) {
   const bookmarks = page === "bookmarks" ? `<div class="tt-note">
     <b>${t("标记当前块", "Bookmark a block")}</b>
-    <p>${t("点击单个块的浮标，在「插件」中添加页内书签、命名或移除。名称留空时显示正文开头的 12 个字，超出部分用省略号表示。",
-      "Open one block’s menu and use Plugin to add, name or remove a page bookmark. Leave the name blank for the first 12 characters, followed by an ellipsis for longer text.")}</p>
+    <p>${t("点击单个块的浮标，在「插件 → TickT Toolkits」中添加页内书签、命名或移除。名称留空时显示正文开头的 12 个字，超出部分用省略号表示。",
+      "Open one block’s menu and use Plugin → TickT Toolkits to add, name or remove a page bookmark. Leave the name blank for the first 12 characters, followed by an ellipsis for longer text.")}</p>
     <p>${t("在编辑处按 Ctrl+Alt+Shift+B（macOS 为 ⌥⇧⌘B）添加或移除。可在思源快捷键设置中更改。",
       "At the caret, press Ctrl+Alt+Shift+B (⌥⇧⌘B on macOS) to toggle a bookmark. Reassign it in SiYuan’s shortcut settings.")}</p>
     <p>${t("启用悬浮大纲后，悬停在右侧块滑条或箭头上，点击书签图标可只看本页书签。",
@@ -53,8 +53,8 @@ function panel(page: Tool) {
   </div>` : "";
   const columns = page === "columns" ? `<div class="tt-note">
     <b>${t("按内容调整当前表格", "Size one table to its contents")}</b>
-    <p>${t("点击普通表格的块浮标，选择「插件 → 舒展列宽」。短列留出空白，长列按内容分配剩余空间。",
-      "Open the table’s block menu and choose Plugin → Fit table columns. Short columns get extra room and longer ones share the remaining space.")}</p>
+    <p>${t("点击普通表格的块浮标，选择「插件 → TickT Toolkits → 舒展列宽」。短列留出空白，长列按内容分配剩余空间。",
+      "Open the table’s block menu and choose Plugin → TickT Toolkits → Fit table columns. Short columns get extra room and longer ones share the remaining space.")}</p>
     <p>${t("列宽会保存到文档中，可用思源撤销。编辑内容或缩放窗口后，需要时可再次执行。",
       "SiYuan saves the widths in the document. Use Undo to restore them or run again after editing or resizing.")}</p>
   </div>` : "";

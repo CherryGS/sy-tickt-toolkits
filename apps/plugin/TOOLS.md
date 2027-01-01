@@ -18,6 +18,11 @@ note for its design, code, data and checks.
 → host adapters in `src/integration/` → public entries in `src/tools/<id>/`.
 The index and notes are for lookup only.
 
+The [shared block menu](src/integration/block-menu.ts) collects applicable
+page bookmark, table sizing and move actions in **Plugin → TickT Toolkits**.
+Keep the order stable across activations. See the [menu contract](../../project-doc/design/ui/block-menu/summary.md)
+and [integration tests](src/integration/tool-switches.test.ts).
+
 Use [t](src/locale.ts) with Chinese and English text where the tool or
 adapter renders it. Keep page IDs, option values and storage keys stable
 across languages. Leave user content and host diagnostics in their original language.

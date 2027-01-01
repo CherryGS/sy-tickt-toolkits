@@ -1,14 +1,12 @@
 import type * as SiYuan from "siyuan";
+import type { BlockMenu, Contribute } from "./block-menu";
 import { t } from "../locale";
 import { fitColumns, ordinaryTable } from "../tools/table-column-width";
 import { titles } from "./settings/options";
 
-type BlockMenu = SiYuan.IEventBusMap["click-blockicon"];
-
-export function connectTableColumns(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
+export function connectTableColumns(plugin: SiYuan.Plugin, sy: typeof SiYuan, menu: BlockMenu) {
   let closed = false;
-  function open({ detail }: CustomEvent<BlockMenu>) {
-    const { protyle, blockElements, menu } = detail;
+  const open: Contribute = ({ protyle, blockElements }, add) => {
     const block = blockElements[0];
     if (blockElements.length !== 1 || !block || block.dataset.type !== "NodeTable") return;
     const id = block.dataset.nodeId;
@@ -18,7 +16,7 @@ export function connectTableColumns(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
       editor?.protyle === protyle && typeof editor.transaction === "function" &&
       block.dataset.nodeId === id && block.closest(".protyle-wysiwyg") === protyle.wysiwyg?.element;
     if (!id || !editable() || !ordinaryTable(block)) return;
-    menu.addItem({
+    add({
       label: titles.columns, icon: "iconScale",
       click() {
         if (!editable()) return;
@@ -34,10 +32,10 @@ export function connectTableColumns(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
         }
       },
     });
-  }
-  plugin.eventBus.on("click-blockicon", open);
+  };
+  menu("columns", open);
   return () => {
     closed = true;
-    plugin.eventBus.off("click-blockicon", open);
+    menu("columns");
   };
 }

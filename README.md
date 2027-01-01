@@ -20,6 +20,9 @@ related blocks into the plan. Each tool has its own switch.
 | [Move blocks](apps/plugin/public/README.md#block-move) | Mark blocks in one note and place them before or after a block in another. | Windows desktop after a local compatibility check |
 | [Fit table columns](apps/plugin/public/README.md#fit-table-columns) | Use the block menu to size columns to their contents once. | Editable text tables |
 
+Open a block’s menu and choose **Plugin → TickT Toolkits** to see the
+available bookmark, table and block move commands for your selection.
+
 > [!NOTE]
 > Link previews are on by default. Hovering can send the video ID or
 > repository owner and name to the respective service. In **Link previews**,

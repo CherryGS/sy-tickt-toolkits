@@ -1,6 +1,7 @@
 # Page bookmarks
 
-Use the desktop gutter menu or the caret command to keep one named or
+Use **Plugin → TickT Toolkits** in the desktop [block menu](../../integration/block-menu.ts)
+or the caret command to keep one named or
 unnamed mark per block. Start with the [interaction contract](../../../../../project-doc/design/ui/page-bookmarks/summary.md),
 [data contract](../../../../../project-doc/design/backend/page-bookmarks/summary.md)
 and [tool index](../../../TOOLS.md).

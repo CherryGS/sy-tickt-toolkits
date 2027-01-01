@@ -1,4 +1,5 @@
 import type * as SiYuan from "siyuan";
+import type { BlockMenu, Contribute } from "../block-menu";
 import { t } from "../../locale";
 import { attribute, decode, encode, original } from "../../tools/page-bookmarks";
 import css from "../../tools/page-bookmarks/marker.css?inline";
@@ -6,7 +7,7 @@ import { current, validId } from "./data";
 
 type Editor = SiYuan.IProtyle;
 
-export function connectPageBookmarks(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
+export function connectPageBookmarks(plugin: SiYuan.Plugin, sy: typeof SiYuan, menu: BlockMenu) {
   if (!["desktop", "desktop-window", "browser-desktop"].includes(sy.getFrontend()) || window.siyuan.isPublish) return;
   let life: AbortController | undefined;
   let dialog: SiYuan.Dialog | undefined;
@@ -82,12 +83,11 @@ export function connectPageBookmarks(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     };
   }
 
-  function open({ detail }: CustomEvent<SiYuan.IEventBusMap["click-blockicon"]>) {
-    const { blockElements, menu, protyle } = detail;
+  const open: Contribute = ({ blockElements, protyle }, append) => {
     if (blockElements.length !== 1) return;
     const item = target(protyle, blockElements[0]!);
     if (!item) return;
-    const add = (label: string, click: () => void) => menu.addItem({ icon: "iconBookmark", label, click });
+    const add = (label: string, click: () => void) => append({ icon: "iconBookmark", label, click });
     if (item.marked) {
       add(t("重命名页内书签…", "Rename page bookmark…"), item.edit);
       add(t("移除页内书签", "Remove page bookmark"), item.toggle);
@@ -95,7 +95,7 @@ export function connectPageBookmarks(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
       add(t("添加页内书签", "Add page bookmark"), item.toggle);
       add(t("添加命名书签…", "Add named page bookmark…"), item.edit);
     }
-  }
+  };
 
   function caret(editor?: Editor) {
     const body = editor?.wysiwyg?.element;
@@ -121,13 +121,13 @@ export function connectPageBookmarks(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
     if (enabled) {
       life = new AbortController();
       document.head.append(style);
-      plugin.eventBus.on("click-blockicon", open);
+      menu("bookmarks", open);
     } else {
       life?.abort();
       life = undefined;
       dialog?.destroy();
       style.remove();
-      plugin.eventBus.off("click-blockicon", open);
+      menu("bookmarks");
     }
   };
 }

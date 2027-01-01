@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type * as SiYuan from "siyuan";
 import { readFileSync } from "node:fs";
 import { attribute } from "../../tools/page-bookmarks";
+import { blockMenu } from "../block-menu";
 import { connectPageBookmarks } from "./index";
 
 const root = "20261212000000-aaaaaaa";
@@ -44,13 +45,13 @@ function fixture() {
   });
   const enable = connectPageBookmarks(plugin, {
     getFrontend: () => "desktop", getAllEditor: () => [{ protyle: editor }], fetchSyncPost, openInputDialog, showMessage,
-  } as unknown as typeof SiYuan)!;
+  } as unknown as typeof SiYuan, blockMenu(plugin))!;
   enable(true);
   function menu(blockElements = [block]) {
-    const items: { click(): void; label: string }[] = [];
+    const items: { submenu: { click(): void; label: string }[] }[] = [];
     on.mock.calls.at(-1)![1]({ detail: { menu: { addItem: (item: typeof items[number]) => items.push(item) },
       protyle: editor, blockElements } });
-    return items;
+    return items[0]?.submenu ?? [];
   }
   function shortcut() {
     addCommand.mock.calls[0]![0].editorCallback!(editor);

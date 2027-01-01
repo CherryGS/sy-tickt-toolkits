@@ -1,13 +1,12 @@
 import { t } from "../../locale";
 import type * as SiYuan from "siyuan";
 import { actions, type MoveOptions, type Store } from "../../tools/marked-block-move";
+import type { BlockMenu, Contribute } from "../block-menu";
+import { addDetail } from "../tool-details";
 import { api, environment } from "./environment";
 import { deviceStore } from "./device";
 import { runDesktop, type Stage } from "./runtime";
 import bootstrap from "./desktop.cjs?raw";
-import { addDetail } from "../tool-details";
-
-type BlockMenu = SiYuan.IEventBusMap["click-blockicon"];
 
 const title = t("块移动", "Block move");
 const labels: Record<Stage, string> = {
@@ -29,7 +28,7 @@ const labels: Record<Stage, string> = {
 };
 const stages = Object.keys(labels);
 
-export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
+export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan, menu: BlockMenu,
   options: () => MoveOptions = () => ({ mark: true, color: "#e69a26", alpha: 14, confirm: "none", toast: true }),
   openSettings: () => void = () => plugin.openSetting()) {
   const writable = () => window.siyuan.config?.readonly === false && !window.siyuan.isPublish;
@@ -110,8 +109,9 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
     },
   });
   const show = addDetail(plugin.setting, "move",
-    t("仅在本机的临时工作空间验证，不改动个人笔记。重新验证会清除原结果和移动标记。",
-      "Verification uses a temporary local workspace and leaves your notes untouched. Verifying again clears the previous result and any marked selection."),
+    t("仅在本机的临时工作空间验证，不改动个人笔记。重新验证会清除原结果和移动标记。通过后，在块浮标菜单选择「插件 → TickT Toolkits → 块移动」。",
+      "Verification uses a temporary local workspace and leaves your notes untouched. Verifying again clears the previous result and any marked selection. " +
+      "Once verified, choose Plugin → TickT Toolkits → Block move in the block menu."),
     () => {
       const element = document.createElement("div");
       element.className = "fn__flex";
@@ -148,29 +148,29 @@ export function connectBlockMove(plugin: SiYuan.Plugin, sy: typeof SiYuan,
       render();
       return element;
     });
-  function open({ detail }: CustomEvent<BlockMenu>) {
+  const open: Contribute = (detail, add) => {
     const ctx = { protyle: detail.protyle, blocks: Array.from(detail.blockElements) };
     const items = tool.menu(ctx);
     if (!items[0]) return;
     const { standalone, ...entry } = items[0];
     const icon = "iconMove";
-    detail.menu.addItem(standalone ? { ...entry, icon } : {
+    add(standalone ? { ...entry, icon } : {
       label: title, icon, type: "submenu", submenu: items,
     });
-  }
+  };
   const recheck = () => { tool.passed(); render?.(); };
   function enable(value: boolean) {
     if ((closed && value) || !!abort === value) return;
     if (value) {
       abort = new AbortController();
-      plugin.eventBus.on("click-blockicon", open);
+      menu("move", open);
       window.addEventListener("focus", recheck);
     } else {
       abort?.abort();
       abort = undefined;
       window.removeEventListener("focus", recheck);
       tool.clear();
-      plugin.eventBus.off("click-blockicon", open);
+      menu("move");
     }
     show(value);
     render?.();
