@@ -1,7 +1,7 @@
 # Hover outline
 
 Use the desktop editor's native block slider or arrows to browse and jump
-to headings in that editor. The panel overlays text without changing the
+to headings and optional page bookmarks in that editor. The panel overlays text without changing the
 note or dock. Start with the [interaction contract](../../../../../project-doc/design/ui/hover-outline/summary.md)
 and [tool index](../../../TOOLS.md).
 
@@ -21,14 +21,19 @@ and [tool index](../../../TOOLS.md).
   highlights. Keep [scoped styles](panel.css) for the overlay and controls.
   Short and blank documents use the same controls. Keep watching for
   heading edits even when the tree is empty, skipping location lookups
-  until headings appear. A pinned refresh failure hides stale entries
+  until any row appears. A pinned refresh failure hides stale entries
   and offers a retry in place.
   The session mounts and positions the panel before requesting initial
   location. Later location changes update the highlight without scrolling.
 - [Tree operations](tree.ts) use heading levels for bulk expansion and
   hierarchy for context. The session supplies browsing folds by ID. A missing
   entry uses the initial depth. Search has its own temporary folds and
-  restores the previous browsing position when cleared.
+  restores the previous browsing position when cleared. Merge the optional
+  [projection](../../integration/page-bookmarks/data.ts) in document order
+  and flatten marked rows for bookmark browsing. Keep the original heading
+  title searchable. A bookmark failure leaves the native tree available.
+  Consult the [bookmark note](../page-bookmarks/README.md) for storage,
+  editor eligibility and pre-jump verification.
 
 Run `pnpm --dir apps/plugin test hover-outline` for [panel](panel.test.ts),
 [session](session.test.ts) and [host](../../integration/hover-outline/)

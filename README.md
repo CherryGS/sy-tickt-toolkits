@@ -4,7 +4,7 @@
 
 [中文使用说明](apps/plugin/public/README_zh_CN.md) · [English guide](apps/plugin/public/README.md) · [Releases](https://github.com/CherryGS/sy-tickt-toolkits/releases)
 
-TickT Toolkits adds six tools to SiYuan 3.9.0 or later. Keep a project
+TickT Toolkits adds seven tools to SiYuan 3.9.0 or later. Keep a project
 plan open while you browse reference notes, jump to a heading and move
 related blocks into the plan. Each tool has its own switch.
 
@@ -13,6 +13,7 @@ related blocks into the plan. Each tool has its own switch.
 | Task | How to try it | Where it works |
 | --- | --- | --- |
 | [Browse headings](apps/plugin/public/README.md#hover-outline) | Hover over the block slider and click a heading to jump in the same pane. | Desktop |
+| [Bookmark a block](apps/plugin/public/README.md#page-bookmarks) | Press **Ctrl+Alt+Shift+B** at the caret or name a bookmark in the block menu. Find it in the hover outline. | Editable desktop documents |
 | [Keep a tab open](apps/plugin/public/README.md#keep-tab-open) | Press **Ctrl+S** (**⌘S** on macOS) to keep a document open without editing or pinning it. | Desktop with **Open in the current tab** enabled |
 | [Group coded tags](apps/plugin/public/README.md#coded-tags) | See `C1 - Programming` under `C - Computing` without renaming either tag. | Desktop and mobile, with automatic sorting |
 | [Preview links](apps/plugin/public/README.md#link-previews) | Hover over a Bilibili video or GitHub repository link to read its details. | Text links in the editor and preview |
@@ -42,7 +43,7 @@ open, and the shortcut leaves its contents and undo history untouched.
 
 ## Settings and limits
 
-Open **TickT Toolkits → General** in desktop plugin settings. All six
+Open **TickT Toolkits → General** in desktop plugin settings. All seven
 switches start on. SiYuan syncs your choices with workspace plugin data.
 Turning a tool off keeps its preferences and completed changes.
 

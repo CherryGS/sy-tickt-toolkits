@@ -32,7 +32,9 @@
   }
   & :is(header button, select):hover { background: var(--hover); }
   /* Reserve the close button and gap so pinning never moves the pin. */
-  & button[aria-pressed="false"] { margin-inline-end: 28px; }
+  & header [data-bookmarks] { order: -1; }
+  & select:disabled { opacity: .5; cursor: default; }
+  & button[aria-pressed="false"]:not([data-bookmarks]) { margin-inline-end: 28px; }
   & button[aria-pressed="true"] { background: var(--active); color: var(--accent); }
   & label {
     flex: none; margin: 0 10px 7px; padding: 0 8px; gap: 7px; height: 30px;
@@ -52,9 +54,13 @@
     text-overflow: ellipsis; padding-inline-end: 7px;
   }
   & button[data-id]:only-child { margin-inline-start: 26px; }
-  & button[data-id]::before {
+  & button[data-id]:not([data-level="0"])::before {
     content: "H" attr(data-level); display: inline-block; margin-inline-end: 8px;
     color: var(--muted); font-size: 11px; font-weight: 500; vertical-align: 1px;
+  }
+  & .tt-flag {
+    display: inline-block; width: 9px; height: 13px; vertical-align: -1px; margin-inline: 2px 10px;
+    background: var(--accent); clip-path: polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);
   }
   & p { margin: 16px 12px 6px; text-align: center; font-size: 13px; }
   & p + button { align-self: center; padding: 0 8px; color: var(--accent); }

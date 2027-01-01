@@ -135,7 +135,8 @@ export function settingsView(sy: typeof SiYuan, details: Details, save: (change:
       get(`.tt-grid [data-page="${id}"] span`).textContent = state + "  ›";
       const off = panel(id).querySelector<HTMLElement>(".tt-off")!;
       off.hidden = enabled;
-      off.textContent = !data ? status : id === "columns" ?
+      off.textContent = !data ? status : id === "bookmarks" ?
+        t("已隐藏页内书签和相关命令，书签仍保存在块上。", "Bookmarks and commands are hidden. Saved marks stay on the blocks.") : id === "columns" ?
         t("菜单项已停用，已保存的列宽不变。", "The menu item is off. Saved widths stay in place.") : id === "keep" ?
         t("快捷键已停用，已保留的页签不受影响。", "The shortcut is off. Tabs you kept stay open.") :
         t(`${titles[id]}已关闭，偏好已保留。打开右上角的开关可继续调整。`,

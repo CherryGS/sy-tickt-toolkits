@@ -278,3 +278,38 @@ it("keeps native mouse actions, cancels on Escape or switching and removes liste
   expect(panel()).toBeNull();
   expect(plugin.eventBus.off.mock.calls).toEqual(plugin.eventBus.on.mock.calls);
 });
+
+it("navigates a bookmark without headings, rechecking its mark and original document", async () => {
+  const { editor, rail, sy, signal, openTab } = fixture();
+  const state = { rootID: root, mark: "1", broken: false };
+  const post = async (url: string) => {
+    if (url.endsWith("/getDocOutline")) return { code: 0, data: state.broken ? outline : [] };
+    if (url.endsWith("/sql")) return { code: state.broken ? -1 : 0, data: [{ id: para }] };
+    if (url.endsWith("/batchGetBlockAttrs")) return { code: 0, data: { [para]: { "custom-tickt-bookmark": "1" } } };
+    if (url.endsWith("/getChildBlocks")) return { code: 0, data: [{ id: para, content: "A paragraph" }] };
+    if (url.endsWith("/getBlockInfo")) return { code: 0, data: { rootID: state.rootID } };
+    if (url.endsWith("/getBlockAttrs")) return { code: 0, data: { "custom-tickt-bookmark": state.mark } };
+    if (url.endsWith("/checkBlockFold")) return { code: 0, data: { isFolded: false } };
+    throw Error(url);
+  };
+  const target = targetFor(editor, rail, { openTab: sy.openTab, fetchSyncPost: post as typeof sy.fetchSyncPost }, true)!;
+  const tree = await target.read(signal);
+  expect(tree.map(h => h.title)).toEqual(["A paragraph"]);
+  expect(target.bookmarks).toBe("ready");
+  await target.jump(para, signal);
+  expect(openTab).toHaveBeenCalledWith(expect.objectContaining({
+    doc: { id: para, action: ["cb-get-focus", "cb-get-outline", "cb-get-setid", "cb-get-context", "cb-get-html"] },
+  }));
+  state.mark = "";
+  await expect(target.jump(para, signal)).rejects.toThrow();
+  state.mark = "1";
+  state.rootID = child;
+  await expect(target.jump(para, signal)).rejects.toThrow();
+  expect(openTab).toHaveBeenCalledOnce();
+  state.broken = true;
+  expect(await target.read(signal)).toEqual(parse(outline).tree);
+  expect(target.bookmarks).toBe("error");
+  await expect(target.jump(para, signal)).rejects.toThrow();
+  await target.jump(id, signal);
+  expect(openTab).toHaveBeenCalledTimes(2);
+});

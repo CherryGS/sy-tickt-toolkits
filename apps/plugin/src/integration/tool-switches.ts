@@ -4,6 +4,7 @@ import { connectCodedTags } from "./coded-tag-display";
 import { connectLinkHoverCard } from "./link-hover-card";
 import { connectHoverOutline } from "./hover-outline";
 import { connectKeepTab } from "./keep-tab";
+import { connectPageBookmarks } from "./page-bookmarks";
 import { connectTableColumns } from "./table-column-width";
 import { connectBlockMove } from "./marked-block";
 import { defaults, edit, pages, resolveOptions, titles, tools, type Change, type Choices, type Tool } from "./settings/options";
@@ -24,7 +25,7 @@ async function read(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   }
   // Default newer switches in memory. Stored values take precedence.
   if (data && typeof data === "object" && !Array.isArray(data)) {
-    return { [tools.outline]: true, [tools.keep]: true, [tools.columns]: true, ...data } as Choices;
+    return { [tools.outline]: true, [tools.keep]: true, [tools.columns]: true, [tools.bookmarks]: true, ...data } as Choices;
   }
   throw Error("Invalid tool settings");
 }
@@ -87,19 +88,20 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
   const adapters = {
     tags: connection(() => connectCodedTags(sy.getModelByDockType, () => options.tags)),
     links: connection(() => connectLinkHoverCard(plugin, sy.fetchSyncPost, () => options.links)),
-    outline: connection(() => connectHoverOutline(plugin, sy, () => options.outline)),
+    outline: connection(() => connectHoverOutline(plugin, sy, () => options.outline, () => !!choices?.[tools.bookmarks])),
     keep: connectKeepTab(plugin, sy),
     columns: connection(() => connectTableColumns(plugin, sy)),
+    bookmarks: connectPageBookmarks(plugin, sy),
     move(enabled: boolean, changed: boolean) {
       moves?.enable(enabled);
       if (enabled && changed) moves?.refresh?.();
     },
   };
-  function activate(previous = options) {
+  function activate(previous = options, bookmarksChanged = false) {
     for (const page of pages) {
       try {
         const enabled = !closed && !!choices?.[tools[page]] && (page !== "tags" || ready);
-        adapters[page]?.(enabled, changed(page, previous, options));
+        adapters[page]?.(enabled, changed(page, previous, options) || (page === "outline" && bookmarksChanged));
       } catch (error) {
         console.error(plugin.name, page, error);
         if (!closed) sy.showMessage(t(`${titles[page]}状态更新失败，请重新打开插件设置重试。`,
@@ -158,9 +160,10 @@ export function connectTools(plugin: SiYuan.Plugin, sy: typeof SiYuan) {
         if (closed) return;
       }
       const previous = options;
+      const bookmarksChanged = choices?.[tools.bookmarks] !== next[tools.bookmarks];
       choices = next;
       options = parsed;
-      activate(previous);
+      activate(previous, bookmarksChanged);
     }).finally(() => {
       pending--;
       if (!closed) render();

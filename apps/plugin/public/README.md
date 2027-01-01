@@ -1,11 +1,12 @@
 # TickT Toolkits
 
-TickT Toolkits adds six tools for reading and organizing notes in
-**SiYuan 3.9.0 or later**. All six start on. You can turn each one off separately.
+TickT Toolkits adds seven tools for reading and organizing notes in
+**SiYuan 3.9.0 or later**. All seven start on. You can turn each one off separately.
 
 ## Features
 
 - **Hover outline** — On desktop, hover to search headings, jump between sections or fold branches. Drag or pin the panel as you read.
+- **Page bookmarks** — Mark a block in an editable desktop document, optionally name it and jump back from the hover outline.
 - **Keep tab open** — Enable **Open in the current tab** on desktop, then press **Ctrl+S** (**⌘S** on macOS) to keep a document open without editing it or pinning the tab.
 - **Coded tags** — Use automatic sorting to group tags by code without renaming them. Expand or collapse the tree one level at a time.
 - **Link previews** — Hover over a link to see Bilibili video details or a public GitHub repository summary without leaving your note.
@@ -47,6 +48,30 @@ headings, fold branches or choose how many levels to show.
   until you close the last view of the document.
 - **In settings**, adjust the open and close delays, width, initial depth,
   fold memory, automatic positioning and whether to close after a jump.
+
+## Page bookmarks
+
+In an editable desktop document, click a single block’s gutter icon. Under
+**Plugin**, choose **Add page bookmark** or **Add named page bookmark…**.
+A small bookmark appears beside the block. Use the same menu to rename
+or remove it. Clear the name to show the first 12 characters of the current
+text, with an ellipsis only when there’s more.
+
+Press **Ctrl+Alt+Shift+B** (**⌥⇧⌘B** on macOS) at the caret to add or remove
+a bookmark. To reassign the shortcut, search for **Toggle page bookmark**
+in SiYuan’s keyboard shortcut settings.
+
+In **Hover outline**, search by name or excerpt, then click a row to jump.
+Bookmarks appear in reading order. A bookmarked heading has one row.
+Click the bookmark icon to see only this document’s bookmarks, even without
+headings. Click again to return to the tree. A jump into a folded section
+can open the block in focus without expanding the section.
+
+Each mark uses a custom block attribute. The native name and bookmark stay
+intact. Moving the block carries the mark with it. Replacing the block
+without its attributes can lose it. Turning off Page bookmarks hides marks
+and commands while keeping the data. You can still edit bookmarks with
+Hover outline off.
 
 ## Keep tab open
 

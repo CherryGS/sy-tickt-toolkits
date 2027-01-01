@@ -4,6 +4,7 @@ import { createPanel, type Heading, type OutlineOptions } from "./panel";
 
 export interface OutlineTarget {
   editor: HTMLElement;
+  readonly bookmarks?: "ready" | "error" | undefined;
   root: string;
   live(): boolean;
   read(signal: AbortSignal): Promise<Heading[]>;
@@ -94,7 +95,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
       else v.panel?.current(id, false);
     } catch {
       if (signal.aborted || !valid(v)) return;
-      warn(t("未能在当前文档定位标题，请重新选择。", "Heading not found in this document. Choose another heading."));
+      warn(t("未能在当前文档定位目标，请重新选择。", "Target not found in this document. Choose another item."));
       void load(v);
     }
   }
@@ -141,7 +142,7 @@ export function outlineSession(options: () => OutlineOptions, warn: (text: strin
       if (signal.aborted || !valid(v)) return;
       const panel = v.panel ?? mount(v);
       if (!headings.length) v.jumping?.abort();
-      panel.update(headings);
+      panel.update(headings, v.target.bookmarks);
       place(v, panel);
       locate(v);
     } catch {

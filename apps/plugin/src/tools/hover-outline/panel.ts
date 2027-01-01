@@ -1,5 +1,5 @@
 import { t } from "../../locale";
-import { filterHeadings, indexParents, setDepth, type Heading } from "./tree";
+import { bookmarksOnly, filterHeadings, indexParents, setDepth, type Heading } from "./tree";
 import css from "./panel.css?inline";
 
 export type { Heading };
@@ -38,6 +38,9 @@ export function createPanel(config: Config) {
       <button type="button" aria-pressed="false" aria-label="${t("固定大纲", "Pin outline")}" title="${t("固定大纲", "Pin outline")}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10M8 3l-1 9-3 3v1h16v-1l-3-3-1-9M12 16v6"/></svg>
       </button>
+      <button type="button" hidden data-bookmarks aria-pressed="false" aria-label="${t("只看页内书签", "Bookmarks only")}" title="${t("只看页内书签", "Bookmarks only")}">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      </button>
       <button type="button" hidden aria-label="${t("关闭大纲", "Close outline")}" title="${t("关闭大纲", "Close outline")}">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
       </button>
@@ -54,6 +57,7 @@ export function createPanel(config: Config) {
   element.prepend(style);
   const depth = element.querySelector("select")!;
   const pin = element.querySelector("button")!;
+  const toggle = element.querySelector<HTMLButtonElement>("[data-bookmarks]")!;
   const close = element.querySelector<HTMLButtonElement>("header button:last-child")!;
   close.onclick = config.close;
   const search = element.querySelector("input")!;
@@ -65,6 +69,13 @@ export function createPanel(config: Config) {
 
   let headings: Heading[] = [];
   let shown: Heading[] = [];
+  let flat = false;
+  let error = false;
+  let treeScroll = 0;
+  function filter() {
+    const source = flat ? bookmarksOnly(headings) : headings;
+    shown = query ? filterHeadings(source, query) : source;
+  }
   let query = "";
   let browsingScroll = 0;
   let browsingDepth = config.folds.size ? "" : config.depth === 6 ? "all" : String(config.depth);
@@ -89,7 +100,7 @@ export function createPanel(config: Config) {
   }
 
   function append(fragment: DocumentFragment, items: Heading[], indent: number) {
-    for (const { id, title, level, children } of items) {
+    for (const { id, title, level, children, bookmark } of items) {
       const collapsed = folds().get(id) ?? (!query && config.depth < 6 && level >= config.depth);
       const row = document.createElement("li");
       row.className = "b3-list-item";
@@ -113,6 +124,15 @@ export function createPanel(config: Config) {
       jump.dataset.id = id;
       jump.dataset.level = String(level);
       jump.textContent = jump.title = title;
+      if (bookmark) {
+        jump.dataset.bookmark = "";
+        if (level && bookmark.named && bookmark.title !== title) jump.textContent = bookmark.title + " · " + title;
+        const flag = document.createElement("span");
+        flag.className = "tt-flag";
+        jump.prepend(flag);
+        jump.title = bookmark.tooltip;
+        jump.setAttribute("aria-label", t("页内书签，", "Page bookmark, ") + jump.textContent);
+      }
       jump.onclick = () => config.jump(id);
       row.append(jump);
       visible.set(id, jump);
@@ -129,9 +149,13 @@ export function createPanel(config: Config) {
     const fragment = document.createDocumentFragment();
     append(fragment, shown, 0);
     list.replaceChildren(fragment);
-    empty.hidden = shown.length > 0;
+    empty.hidden = !error && shown.length > 0;
     if (!empty.hidden) {
-      empty.textContent = !retry.hidden ? t("大纲刷新失败", "Could not refresh outline")
+      empty.textContent = error ? t("页内书签读取失败", "Could not load bookmarks")
+        : !retry.hidden ? t("大纲刷新失败", "Could not refresh outline")
+        : flat && !bookmarksOnly(headings).length ? t("本页暂无书签", "No bookmarks on this page")
+        : !toggle.hidden && query ? t("没有匹配项", "No matches")
+        : !toggle.hidden ? t("暂无标题或页内书签", "No headings or bookmarks yet")
         : headings.length ? t("没有匹配的标题", "No matching headings")
         : t("暂无标题，添加标题后将在这里显示。", "Headings will appear here as you add them.");
     }
@@ -144,6 +168,25 @@ export function createPanel(config: Config) {
     list.scrollTop = scroll;
   }
 
+  function mode(onlyBookmarks: boolean) {
+    flat = onlyBookmarks;
+    const title = flat ? t("页内书签", "Bookmarks") : t("大纲", "Outline");
+    element.querySelector("strong")!.textContent = title;
+    element.setAttribute("aria-label", title);
+    search.placeholder = flat ? t("搜索页内书签", "Search bookmarks") : toggle.hidden
+      ? t("搜索标题", "Search headings") : t("搜索标题和书签", "Search headings and bookmarks");
+    search.setAttribute("aria-label", search.placeholder);
+    toggle.setAttribute("aria-pressed", String(flat));
+    toggle.title = flat ? t("返回完整大纲", "Return to full outline") : t("只看页内书签", "Bookmarks only");
+    depth.disabled = flat;
+  }
+
+  toggle.onclick = () => {
+    if (!flat) treeScroll = list.scrollTop;
+    mode(!flat);
+    filter();
+    render(flat ? 0 : treeScroll);
+  };
   pin.onclick = () => {
     const pinned = pin.getAttribute("aria-pressed") !== "true";
     pin.setAttribute("aria-pressed", String(pinned));
@@ -166,12 +209,15 @@ export function createPanel(config: Config) {
     query = term;
     searchFolds.clear();
     depth.value = query ? "all" : browsingDepth;
-    shown = query ? filterHeadings(headings, query) : headings;
+    filter();
     render(query ? 0 : browsingScroll);
   };
 
-  function update(data: Heading[] | null) {
-    retry.hidden = data !== null;
+  function update(data: Heading[] | null, bookmarks?: "ready" | "error") {
+    error = bookmarks === "error";
+    retry.hidden = data !== null && !error;
+    toggle.hidden = bookmarks !== "ready";
+    mode(flat && !toggle.hidden);
     headings = data ?? [];
     if (!headings.length) currentId = "";
     parents.clear();
@@ -181,7 +227,7 @@ export function createPanel(config: Config) {
         for (const id of map.keys()) if (!parents.has(id)) map.delete(id);
       }
     }
-    shown = query ? filterHeadings(headings, query) : headings;
+    filter();
     render();
   }
 

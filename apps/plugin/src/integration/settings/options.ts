@@ -3,7 +3,7 @@ import { t } from "../../locale";
 export const tools = {
   tags: "coded-tag-display",
   links: "link-hover-card", keep: "keep-tab", move: "marked-block-move", outline: "hover-outline",
-  columns: "table-column-width",
+  columns: "table-column-width", bookmarks: "page-bookmarks",
 } as const;
 export type Tool = keyof typeof tools;
 export type Page = Tool | "general";
@@ -15,6 +15,7 @@ export const titles = {
   keep: t("保留页签", "Keep tab open"),
   move: t("块移动", "Block move"),
   outline: t("悬浮大纲", "Hover outline"),
+  bookmarks: t("页内书签", "Page bookmarks"),
   columns: t("舒展列宽", "Fit table columns"),
 };
 
@@ -24,6 +25,7 @@ export const defaults = {
   outline: { delay: 300, leave: 500, width: 320, depth: 6, remember: true, locate: true, closeOnJump: false },
   keep: {},
   columns: {},
+  bookmarks: {},
   move: { mark: true, color: "#e69a26", alpha: 14, confirm: "none" as "none" | "cross" | "always", toast: true },
 };
 export type Options = typeof defaults;
@@ -68,6 +70,7 @@ export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
   },
   keep: {},
   columns: {},
+  bookmarks: {},
   outline: {
     delay: {
       title: t("悬停多久后显示", "Hover delay"),
@@ -100,7 +103,7 @@ export const fields: { [P in Tool]: Record<keyof Options[P], Field> } = {
       note: t("打开时展开并居中当前章节，浏览时仅更新高亮。", "Expand and center the current section on open. As you browse, only the highlight changes."),
     },
     closeOnJump: {
-      title: t("点击标题后收起", "Close after selecting a heading"),
+      title: t("跳转后收起", "Close after jumping"),
       note: t("固定时跳转后保持打开，取消固定后恢复此设置。", "The outline stays open after a jump while pinned. Unpin to restore this setting."),
     },
   },

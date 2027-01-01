@@ -3,6 +3,7 @@ import { icon } from "./art";
 import { fields, pages, titles, tools, type Field, type Page, type Tool } from "./options";
 
 export const keywords: Record<Page, string> = {
+  bookmarks: t("块浮标 命名 标记 快捷键 大纲 Ctrl+Alt+Shift+B", "block gutter mark name shortcut outline Ctrl+Alt+Shift+B"),
   columns: t("表格 表头 宽度 块浮标", "table header width gutter"),
   general: t("工作区 同步 功能状态", "workspace sync tool status"),
   tags: t("层级 聚合 展开 折叠", "hierarchy grouping expand collapse"),
@@ -41,6 +42,15 @@ function field(page: Tool, key: string, spec: Field) {
 }
 
 function panel(page: Tool) {
+  const bookmarks = page === "bookmarks" ? `<div class="tt-note">
+    <b>${t("标记当前块", "Bookmark a block")}</b>
+    <p>${t("点击单个块的浮标，在「插件」中添加页内书签、命名或移除。名称留空时显示正文开头的 12 个字，超出部分用省略号表示。",
+      "Open one block’s menu and use Plugin to add, name or remove a page bookmark. Leave the name blank for the first 12 characters, followed by an ellipsis for longer text.")}</p>
+    <p>${t("在编辑处按 Ctrl+Alt+Shift+B（macOS 为 ⌥⇧⌘B）添加或移除。可在思源快捷键设置中更改。",
+      "At the caret, press Ctrl+Alt+Shift+B (⌥⇧⌘B on macOS) to toggle a bookmark. Reassign it in SiYuan’s shortcut settings.")}</p>
+    <p>${t("启用悬浮大纲后，悬停在右侧块滑条或箭头上，点击书签图标可只看本页书签。",
+      "With Hover outline on, hover over the right block slider or arrows and click the bookmark icon to see only this page’s bookmarks.")}</p>
+  </div>` : "";
   const columns = page === "columns" ? `<div class="tt-note">
     <b>${t("按内容调整当前表格", "Size one table to its contents")}</b>
     <p>${t("点击普通表格的块浮标，选择「插件 → 舒展列宽」。短列留出空白，长列按内容分配剩余空间。",
@@ -64,7 +74,7 @@ function panel(page: Tool) {
     </label></header>
     <div class="tt-pane">
       <div class="tt-off tt-note"></div>
-      <div class="tt-fields">${detail}${shortcut}${columns}
+      <div class="tt-fields">${detail}${shortcut}${columns}${bookmarks}
         ${Object.entries<Field>(fields[page]).map(([key, spec]) => field(page, key, spec)).join("")}
         ${preview}
       </div>

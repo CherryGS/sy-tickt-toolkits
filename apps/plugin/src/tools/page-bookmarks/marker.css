@@ -1,0 +1,20 @@
+/* SiYuan paints selection and jump highlights on the same pseudo-element. */
+[data-type="wnd"] .protyle-wysiwyg [data-node-id]:is([custom-tickt-bookmark="1"], [custom-tickt-bookmark^="n:"]):not(
+  [data-type="NodeBlockQueryEmbed"] *, .protyle-wysiwyg__embed *,
+  .protyle-wysiwyg--select, .protyle-wysiwyg--select-mode, .protyle-wysiwyg--hl
+) {
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: -10px;
+    top: 0.48em;
+    width: 8px;
+    height: 12px;
+    pointer-events: none;
+    background: var(--b3-theme-primary);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+  }
+
+  /* Leave the heading gutter's level and folding controls clear. */
+  &[data-type="NodeHeading"]::after { top: 0; }
+}

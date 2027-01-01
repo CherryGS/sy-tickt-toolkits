@@ -13,7 +13,7 @@ vi.mock("./link-hover-card", () => ({ connectLinkHoverCard: vi.fn(() => vi.fn())
 const defaults = {
   "coded-tag-display": true,
   "link-hover-card": true, "keep-tab": true, "marked-block-move": true, "hover-outline": true,
-  "table-column-width": true,
+  "table-column-width": true, "page-bookmarks": true,
 };
 const missing = { code: 404, msg: "missing", data: null };
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -134,7 +134,7 @@ it("defaults column sizing on for older settings and removes the menu listener w
   await f.tools.refresh();
   go("columns");
   expect(find(".tt-reset").hidden).toBe(true);
-  expect(f.plugin.eventBus.on).toHaveBeenCalledOnce();
+  expect(f.plugin.eventBus.on).toHaveBeenCalledTimes(2);
   expect(f.input("table-column-width").checked).toBe(true);
   f.input("table-column-width").click();
   await tick();
@@ -171,7 +171,7 @@ it("defaults keep-tab on for existing users and gates one native command across 
   expect(header.classList.contains("item--unupdate")).toBe(true);
   f.state.choices = defaults;
   await f.tools.refresh();
-  expect(f.addCommand).toHaveBeenCalledOnce();
+  expect(f.addCommand).toHaveBeenCalledTimes(2);
   expect(command.when!(context)).toBe(true);
   command.callback!();
   expect(header.className).toBe("item item--focus");
@@ -210,6 +210,7 @@ it("keeps unreadable settings inactive until retry, preserves a known state and 
   f.input("link-hover-card").click();
   await tick();
   expect(connectLinkHoverCard).toHaveBeenCalledOnce();
+  f.tools.close();
 });
 
 it("ignores late reads and queued deliveries after teardown", async () => {
@@ -273,8 +274,8 @@ it("searches, previews without writing, and preserves synced and retired fields 
   };
   f.state.choices = previous;
   await f.open();
-  expect(document.querySelectorAll(".tt-grid button")).toHaveLength(6);
-  expect(find(".tt-pane h2 small").textContent).toContain("6 / 6");
+  expect(document.querySelectorAll(".tt-grid button")).toHaveLength(7);
+  expect(find(".tt-pane h2 small").textContent).toContain("7 / 7");
   const search = find<HTMLInputElement>('input[type="search"]');
   search.value = "透明度";
   search.dispatchEvent(new Event("input"));
@@ -297,7 +298,7 @@ it("searches, previews without writing, and preserves synced and retired fields 
   expect(key("ttl").value).toBe("5");
   expect(find("nav [aria-current]").dataset.page).toBe("move");
   expect(find('nav [data-page=tags] small').textContent).toBe("已关闭");
-  expect(find(".tt-pane h2 small").textContent).toContain("5 / 6");
+  expect(find(".tt-pane h2 small").textContent).toContain("6 / 7");
   expect(connectLinkHoverCard).toHaveBeenCalledOnce();
   expect(vi.mocked(connectLinkHoverCard).mock.calls[0]![2]!().ttl).toBe(5);
   f.tools.close();
@@ -401,5 +402,26 @@ it("reads pre-outline files without writing, then saves only explicit outline ch
   expect(vi.mocked(connectHoverOutline).mock.results[0]!.value).toHaveBeenCalledOnce();
   expect(f.input("hover-outline").checked).toBe(false);
   expect(select.disabled).toBe(true);
+  f.tools.close();
+});
+
+it("defaults page bookmarks on and retires the marker and menu without disconnecting the outline", async () => {
+  const f = fixture();
+  const old: Partial<typeof defaults> = { ...defaults };
+  delete old["page-bookmarks"];
+  f.state.choices = old;
+  await f.open();
+  go("bookmarks");
+  expect(f.input("page-bookmarks").checked).toBe(true);
+  expect(find(".tt-reset").hidden).toBe(true);
+  const marker = () => !!document.head.querySelector("style[data-tickt-bookmarks]");
+  expect(marker()).toBe(true);
+  f.input("page-bookmarks").click();
+  await tick();
+  expect(f.state.choices).toEqual({ ...defaults, "page-bookmarks": false });
+  expect(marker()).toBe(false);
+  expect(f.plugin.eventBus.off).toHaveBeenCalledWith("click-blockicon", f.plugin.eventBus.on.mock.calls[1]![1]);
+  expect(connectHoverOutline).toHaveBeenCalledOnce();
+  expect(vi.mocked(connectHoverOutline).mock.results[0]!.value).not.toHaveBeenCalled();
   f.tools.close();
 });

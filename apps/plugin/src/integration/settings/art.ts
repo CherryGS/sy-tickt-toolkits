@@ -1,4 +1,5 @@
 const paths = {
+  bookmarks: "M6 3h12v18l-6-4-6 4z",
   columns: "M3 4h18v16H3zM3 9h18M10 4v16",
   general: "M4 5h7m4 0h5M4 12h3m4 0h9M4 19h9m4 0h3 M11 3v4h4V3zM7 10v4h4v-4zM13 17v4h4v-4z",
   tags: "M3 4v7l9 10 9-9-9-9H4a1 1 0 0 0-1 1ZM7 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0",

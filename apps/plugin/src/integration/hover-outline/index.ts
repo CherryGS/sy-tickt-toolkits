@@ -6,7 +6,8 @@ const controls = ".protyle-scroll__bar, .protyle-scroll__up, .protyle-scroll__do
 const trigger = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLElement>(controls) : null;
 type ViewEvent = CustomEvent<{ protyle: SiYuan.IProtyle }>;
 
-export function connectHoverOutline(plugin: SiYuan.Plugin, sy: typeof SiYuan, settings: () => OutlineOptions) {
+export function connectHoverOutline(plugin: SiYuan.Plugin, sy: typeof SiYuan, settings: () => OutlineOptions,
+  bookmarks = () => false) {
   const noop = () => {};
   if (!["desktop", "desktop-window", "browser-desktop"].includes(sy.getFrontend()) || window.siyuan.isPublish) {
     return Object.assign(noop, { refresh: noop });
@@ -28,7 +29,7 @@ export function connectHoverOutline(plugin: SiYuan.Plugin, sy: typeof SiYuan, se
     const parent = part.closest(".protyle");
     if (!rail || !parent) return;
     const editor = editors().find(ed => ed.element === parent);
-    const target = editor && targetFor(editor, rail, sy);
+    const target = editor && targetFor(editor, rail, sy, bookmarks());
     if (target) session.enter(target);
   }, events);
   document.addEventListener("mouseout", event => {

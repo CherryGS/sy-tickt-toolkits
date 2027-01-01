@@ -202,3 +202,35 @@ it("uses English controls and leaves document headings unchanged", async () => {
     vi.resetModules();
   }
 });
+
+it("searches aliases, keeps heading identity, restores folds and isolates bookmark failures", () => {
+  const panel = open();
+  const tree: Heading[] = [{ id: "a", title: "说明", level: 1,
+    bookmark: { title: "例子", named: true, tooltip: "例子\n说明" },
+    children: [{ id: "b", title: "<img>", level: 0, children: [],
+      bookmark: { title: "<img>", named: false, tooltip: "<img> full" } }] }];
+  panel.update(tree, "ready");
+  const toggle = panel.element.querySelector<HTMLButtonElement>("[data-bookmarks]")!;
+  expect(panel.button("a").textContent).toBe("例子 · 说明");
+  expect(panel.button("b").title).toBe("<img> full");
+  expect(panel.list.querySelector("img")).toBeNull();
+  panel.fold("a").click();
+  panel.search("<img>");
+  expect(panel.ids()).toEqual(["a", "b"]);
+  panel.search("例子");
+  expect(panel.ids()).toEqual(["a"]);
+  panel.search("");
+  toggle.click();
+  expect(panel.ids()).toEqual(["a", "b"]);
+  expect(panel.button("a").textContent).toBe("例子");
+  panel.search("<img>");
+  expect(panel.ids()).toEqual(["b"]);
+  panel.search("");
+  toggle.click();
+  expect(panel.ids()).toEqual(["a"]);
+  panel.update(data, "error");
+  expect(toggle.hidden).toBe(true);
+  expect(panel.input.placeholder).toBe("搜索标题");
+  expect(panel.button("a").textContent).toBe("笔记");
+  expect(panel.element.querySelector("p")?.textContent).toContain("书签读取失败");
+});

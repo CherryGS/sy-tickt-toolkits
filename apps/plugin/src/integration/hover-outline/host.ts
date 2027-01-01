@@ -1,6 +1,8 @@
 import { t } from "../../locale";
 import type * as SiYuan from "siyuan";
-import type { Heading, OutlineTarget } from "../../tools/hover-outline";
+import { attribute, decode } from "../../tools/page-bookmarks";
+import { current, project } from "../page-bookmarks/data";
+import { withBookmarks, type Heading, type OutlineTarget } from "../../tools/hover-outline";
 
 type Host = Pick<typeof SiYuan, "fetchSyncPost" | "openTab">;
 type Protyle = SiYuan.IProtyle;
@@ -85,14 +87,14 @@ function position(element: HTMLElement, width: number, gap: number, viewport: HT
 }
 
 function watch(body: HTMLElement, viewport: HTMLElement, rail: HTMLElement,
-  signal: AbortSignal, follow: () => void, reload: () => void) {
+  signal: AbortSignal, follow: () => void, reload: () => void, bookmarks: boolean) {
   viewport.addEventListener("scroll", follow, { signal, passive: true });
   document.addEventListener("selectionchange", follow, { signal });
   window.addEventListener("resize", follow, { signal });
   const resize = new ResizeObserver(follow);
   resize.observe(viewport);
   resize.observe(rail);
-  const heading = '[data-type="NodeHeading"]';
+  const heading = '[data-type="NodeHeading"]' + (bookmarks ? `, [${attribute}]` : "");
   const changed = (node: Node) => node instanceof Element && (node.matches(heading) || node.querySelector(heading));
   const edits = new MutationObserver(records => {
     follow();
@@ -102,7 +104,8 @@ function watch(body: HTMLElement, viewport: HTMLElement, rail: HTMLElement,
         record.type === "attributes" || [...record.addedNodes, ...record.removedNodes].some(changed);
     })) reload();
   });
-  edits.observe(body, { childList: true, subtree: true, characterData: true, attributeFilter: ["data-type", "data-subtype"] });
+  edits.observe(body, { childList: true, subtree: true, characterData: true,
+    attributeFilter: ["data-type", "data-subtype", ...(bookmarks ? [attribute] : [])] });
   signal.addEventListener("abort", () => {
     resize.disconnect();
     edits.disconnect();
@@ -113,7 +116,7 @@ function bounded(signal: AbortSignal) {
   return AbortSignal.any([signal, AbortSignal.timeout(6000)]);
 }
 
-export function targetFor(editor: Protyle, rail: HTMLElement, host: Host): OutlineTarget | undefined {
+export function targetFor(editor: Protyle, rail: HTMLElement, host: Host, bookmarks = false): OutlineTarget | undefined {
   const root = editor.block.rootID;
   const body = editor.wysiwyg?.element;
   const viewport = editor.contentElement;
@@ -132,15 +135,32 @@ export function targetFor(editor: Protyle, rail: HTMLElement, host: Host): Outli
     if (result.code !== 0) throw Error("Outline unavailable");
     return headings(result.data, root);
   };
+  let marks = new Set<string>();
+  let failed = false;
   let known = new Set<string>();
   let last: { block: string; id: string } | undefined;
   return {
     root, live, editor: editor.element,
+    get bookmarks() { return bookmarks ? failed ? "error" as const : "ready" as const : undefined; },
     place: (element, width, gap) => position(element, width, gap, viewport, rail),
-    watch: (signal, follow, reload) => watch(body, viewport, rail, signal, follow, reload),
+    watch: (signal, follow, reload) => watch(body, viewport, rail, signal, follow, reload, bookmarks),
     async read(signal) {
       const result = await read(signal);
       signal.throwIfAborted();
+      let next = new Set<string>();
+      let error = false;
+      if (bookmarks) {
+        try {
+          const data = await project(post, root, body, result.ids, bounded(signal));
+          result.tree = withBookmarks(result.tree, data.order, data.marks);
+          next = new Set(data.marks.keys());
+        } catch {
+          error = true;
+        }
+      }
+      signal.throwIfAborted();
+      marks = next;
+      failed = error;
       last = undefined;
       known = result.ids;
       return result.tree;
@@ -149,7 +169,11 @@ export function targetFor(editor: Protyle, rail: HTMLElement, host: Host): Outli
       const block = readingBlock(body, viewport);
       const id = block?.dataset.nodeId;
       if (!block || !id || !blockId.test(id)) return "";
-      if (known.has(id)) return id;
+      if (known.has(id) || marks.has(id)) return id;
+      if (marks.size) {
+        const parent = block.parentElement?.closest<HTMLElement>(`[data-node-id][${attribute}]`)?.dataset.nodeId;
+        if (parent && marks.has(parent)) return parent;
+      }
       if (last?.block === id) return last.id;
       // The common scrolling case is a run of ordinary paragraphs.
       // Ask SiYuan for context across fragment and container boundaries.
@@ -172,12 +196,15 @@ export function targetFor(editor: Protyle, rail: HTMLElement, host: Host): Outli
       return last.id;
     },
     async jump(id, signal) {
-      if (!known.has(id)) throw Error("Unknown heading");
+      const marked = marks.has(id);
+      if (!known.has(id) && !marked) throw Error("Unknown block");
       const [fresh, fold] = await Promise.all([
-        read(signal), post("/api/block/checkBlockFold", { id, notebook }, undefined, false, bounded(signal)),
+        marked ? current(post, root, id, bounded(signal)).then(value => decode(value) !== undefined)
+          : read(signal).then(data => data.ids.has(id)),
+        post("/api/block/checkBlockFold", { id, notebook }, undefined, false, bounded(signal)),
       ]);
       signal.throwIfAborted();
-      if (fold.code !== 0 || !fresh.ids.has(id) || !live()) throw Error("Stale heading");
+      if (fold.code !== 0 || !fresh || !live() || (marked && !marks.has(id))) throw Error("Stale heading");
       // openTab selects the active matching editor when a document appears
       // in two splits. Activate this view only for a deliberate title click.
       if (!editor.element.closest(".layout__wnd--active")) {
